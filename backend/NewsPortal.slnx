@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="NewsPortal.API/NewsPortal.API.csproj" />
+  <Project Path="NewsPortal.Application.Tests/NewsPortal.Application.Tests.csproj" />
+  <Project Path="NewsPortal.Application/NewsPortal.Application.csproj" />
+  <Project Path="NewsPortal.Domain/NewsPortal.Domain.csproj" />
+  <Project Path="NewsPortal.Infrastructure/NewsPortal.Infrastructure.csproj" />
+</Solution>

@@ -1,395 +1,340 @@
 # NewsPortal Backend
 
-A RESTful backend API for a full-stack news platform, built with **ASP.NET Core Web API and .NET 9**.
+The backend API for **NewsPortal**, a full-stack news platform built with **ASP.NET Core Web API and .NET 9**.
 
-The project is designed with a layered architecture and focuses on building a maintainable backend with authentication, authorization, database management, news workflows, validation, logging, and practical business features.
+This project follows a layered architecture and provides authentication, authorization, news management, content moderation, database persistence, and other services required by the NewsPortal frontend.
 
 ## Project Overview
 
-NewsPortal provides the backend services required for a modern news platform, including:
+NewsPortal provides backend services for:
 
-* User authentication and authorization
-* News management and publication workflow
-* Categories, cities, and tags
-* Multiple images for news articles
-* Comments and moderation
-* Reactions and bookmarks
-* Notifications
-* Newsletter subscription
-* Email verification
-* Password reset
-* Popular, featured, and related news
-* SEO-friendly news slugs
-* API validation and error handling
-* Logging and API security features
+- User authentication and authorization
+- News creation, editing, and publication workflow
+- Categories, cities, and tags
+- Multiple images for news articles
+- Comments and moderation
+- Reactions and bookmarks
+- Notifications
+- Newsletter subscriptions
+- Email verification and password reset
+- Popular, featured, and related news
+- SEO-friendly news slugs
+- Request validation and error handling
+- Logging and API security features
 
-The API is consumed by a React frontend and exposes its endpoints through RESTful APIs.
+The API communicates with the React frontend through RESTful endpoints.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 ### Backend
-
-* C#
-* .NET 9
-* ASP.NET Core Web API
-* Entity Framework Core
-* LINQ
-* RESTful APIs
-* Dependency Injection
-* JWT Authentication & Authorization
-* FluentValidation
+- C#
+- .NET 9
+- ASP.NET Core Web API
+- Entity Framework Core
+- LINQ
+- RESTful APIs
+- Dependency Injection
+- JWT Authentication & Authorization
+- FluentValidation
 
 ### Database
+- SQL Server
+- Entity Framework Core
+- EF Core Migrations
 
-* SQL Server
-* Entity Framework Core
-* EF Core Migrations
-
-### Architecture & Patterns
-
-* Layered Architecture
-* Repository Pattern
-* Unit of Work
-* DTOs
-* Service Layer
-* SOLID Principles
+### Architecture & Design Patterns
+- Layered Architecture
+- Repository Pattern
+- Unit of Work
+- DTOs
+- Service Layer
+- SOLID Principles
 
 ### Development & Infrastructure
+- Swagger / OpenAPI
+- Serilog
+- Global Exception Handling
+- Rate Limiting
+- CORS
+- Security Headers
+- Git & GitHub
 
-* Swagger / OpenAPI
-* Serilog
-* Global Exception Handling
-* Rate Limiting
-* CORS
-* Security Headers
-* Git & GitHub
-
-## 🏗️ Architecture
+## Architecture
 
 The backend follows a layered architecture that separates API responsibilities, application logic, domain models, and infrastructure concerns.
 
 ```text
-NewsPortal
+backend/
 │
-├── NewsPortal.API
-│   ├── Controllers
-│   ├── Middleware
-│   └── Configuration
+├── NewsPortal.API/
+│   ├── Controllers/
+│   ├── Middleware/
+│   └── Program.cs
 │
-├── NewsPortal.Application
-│   ├── DTOs
-│   ├── Services
-│   ├── Interfaces
-│   ├── Validators
-│   └── Business Logic
+├── NewsPortal.Application/
+│   ├── DTOs/
+│   ├── Services/
+│   ├── Interfaces/
+│   └── Validators/
 │
-├── NewsPortal.Domain
-│   ├── Entities
-│   ├── Enums
-│   └── Domain Models
+├── NewsPortal.Domain/
+│   ├── Entities/
+│   └── Enums/
 │
-└── NewsPortal.Infrastructure
-    ├── Persistence
-    ├── Repositories
-    ├── Services
-    └── Data Access
+├── NewsPortal.Infrastructure/
+│   ├── Persistence/
+│   ├── Migrations/
+│   ├── Repositories/
+│   └── Services/
+│
+├── NewsPortal.Application.Tests/
+│   └── Services/
+│
+└── NewsPortal.slnx
 ```
 
 ### Layer Responsibilities
 
-* **API:** HTTP endpoints, controllers, middleware, authentication configuration, and API configuration.
-* **Application:** Business logic, services, DTOs, interfaces, validation, and application workflows.
-* **Domain:** Core entities, enums, and domain models.
-* **Infrastructure:** Database access, Entity Framework Core, repositories, external services, and infrastructure implementations.
+- **API:** HTTP endpoints, controllers, middleware, authentication configuration, and application startup.
+- **Application:** Business logic, services, DTOs, interfaces, validation, and application workflows.
+- **Domain:** Core entities, enums, and domain models.
+- **Infrastructure:** Database access, Entity Framework Core, repositories, migrations, and infrastructure implementations.
+- **Application.Tests:** Unit tests for application services.
 
 This separation helps keep the codebase maintainable, testable, and easier to extend.
 
-## 🔐 Authentication & Authorization
+## Authentication & Authorization
 
 The API uses JWT-based authentication and role-based authorization to secure protected endpoints.
 
 ### Authentication
-
-* User registration and login
-* JWT access tokens
-* Password hashing
-* Email verification
-* Password reset flow
-* Protected API endpoints
+- User registration and login
+- JWT access tokens
+- Password hashing
+- Email verification
+- Password reset flow
+- Protected API endpoints
 
 ### Authorization
+- Role-based access control
+- User and Admin roles
+- Admin-only operations
+- Resource ownership checks
+- ASP.NET Core authorization attributes
 
-* Role-based access control
-* User and Admin roles
-* Admin-only operations
-* Resource ownership checks for user-owned content
-* Authorization using ASP.NET Core `[Authorize]`
-
-Authentication and authorization are integrated into the ASP.NET Core request pipeline to protect application resources and enforce access rules.
-
-## 📰 News Workflow & Publication
+## News Workflow & Publication
 
 NewsPortal implements a publication workflow that allows users to submit news while giving administrators control over the publishing process.
 
 ### News Statuses
 
-* **Draft** — News that is still being prepared.
-* **PendingReview** — News submitted by a regular user and waiting for administrator review.
-* **Published** — News approved and available for public access.
+- **Draft:** News that is still being prepared.
+- **PendingReview:** News submitted by a regular user and waiting for administrator review.
+- **Published:** News approved and available for public access.
 
-### User Workflow
+Regular users can submit news for review. Administrators can review submissions, publish approved content, and manage protected resources.
 
-Regular users can submit news through the API. Submitted news is placed in the `PendingReview` status and can be reviewed by an administrator before publication.
-
-Users can also manage their own content according to the application's authorization and ownership rules.
-
-### Admin Workflow
-
-Administrators can:
-
-* Review submitted news
-* Publish approved news
-* Manage news content
-* Access administrative operations
-* Manage users and other protected resources
-
-This workflow separates content submission from publication and provides basic moderation and authorization for the news platform.
-
-## 🗄️ Database & Entity Framework Core
+## Database & Entity Framework Core
 
 NewsPortal uses **SQL Server** as its relational database and **Entity Framework Core** for data access and database management.
 
-### Database
+### Database Features
+- Code-first approach
+- EF Core migrations
+- Entity relationships and configurations
+- LINQ-based data queries
+- Repository-based data access
+- Unit of Work pattern
 
-* SQL Server
-* Entity Framework Core
-* Code-first approach
-* EF Core migrations
-* Entity relationships and configurations
-* LINQ-based data queries
-
-### Data Access
-
-The Infrastructure layer is responsible for database access and persistence.
-
-Repositories are used to abstract data access operations, while the Unit of Work pattern coordinates database changes across related operations.
-
-Entity configurations are separated from the domain entities where appropriate to keep persistence concerns organized.
+The Infrastructure layer contains the database context, migrations, repositories, and persistence implementations.
 
 ### Main Data Areas
+- Users and roles
+- News articles
+- Categories and cities
+- Tags
+- News images
+- Comments
+- Reactions
+- Bookmarks
+- Notifications
+- Newsletter subscriptions
+- Email verification and password reset workflows
 
-The database manages data related to:
-
-* Users and roles
-* News articles
-* Categories and cities
-* Tags
-* News images
-* Comments
-* Reactions
-* Bookmarks
-* Notifications
-* Newsletter subscriptions
-* Email verification and password reset workflows
-
-## 📡 API Documentation & Swagger
-
-The backend provides RESTful API endpoints for the NewsPortal frontend and other API clients.
+## API Documentation & Swagger
 
 Swagger / OpenAPI is integrated into the project to provide interactive API documentation and make endpoint testing easier during development.
 
-### API Areas
+The API includes endpoints for authentication, news management, categories, cities, tags, comments, reactions, bookmarks, notifications, newsletter subscriptions, and profile management.
 
-The API includes endpoints for:
-
-* Authentication and user management
-* News and news workflows
-* Categories, cities, and tags
-* Comments and moderation
-* Reactions and bookmarks
-* Notifications
-* Newsletter subscriptions
-* Email verification
-* Password reset
-* Profile management
-
-Swagger provides documentation for available endpoints, request models, response models, and authentication requirements.
-
-The API follows a consistent response structure to make communication between the backend and frontend predictable.
-
-## 🛡️ Error Handling, Validation & Logging
+## Error Handling, Validation & Logging
 
 The backend includes centralized mechanisms for validation, error handling, and application logging.
 
 ### Validation
-
-* FluentValidation for request validation
-* Validation of user input and API requests
-* Consistent validation error responses
-* Business rule validation in the application layer
+- FluentValidation for request validation
+- Validation of user input and API requests
+- Business rule validation in the application layer
 
 ### Error Handling
-
-* Global exception handling middleware
-* Consistent API error responses
-* Centralized handling of unexpected application errors
-* Separation of technical errors from user-facing API responses
+- Global exception handling middleware
+- Consistent API error responses
+- Centralized handling of unexpected application errors
 
 ### Logging
+- Serilog for structured application logging
+- Logging of important application events and errors
 
-* Serilog for structured application logging
-* Logging of important application events and errors
-* Centralized logging configuration
+## Security & API Protection
 
-These mechanisms improve API reliability, maintainability, and troubleshooting during development and production use.
+The API includes several security mechanisms:
 
-## 🔒 Security & API Protection
+- JWT-based authentication
+- Role-based authorization
+- Protected API endpoints
+- Resource ownership checks
+- Rate limiting
+- CORS configuration
+- Security headers
+- Validation of incoming API requests
 
-The API includes several security mechanisms to protect endpoints and control access to application resources.
+Sensitive configuration values must be provided through User Secrets or environment variables and must not be committed to source control.
 
-### Authentication & Access Control
-
-* JWT-based authentication
-* Role-based authorization
-* Protected API endpoints
-* User and Admin access levels
-* Resource ownership checks
-
-### API Protection
-
-* Rate limiting to help control excessive requests
-* CORS configuration for controlled frontend access
-* Security headers for improved HTTP security
-* Validation of incoming API requests
-
-These security measures are integrated into the ASP.NET Core application pipeline and help provide a safer and more controlled API environment.
-
-## ⚙️ Configuration & Running the Project
+## Getting Started
 
 ### Prerequisites
 
 Make sure the following tools are installed:
 
-* .NET 9 SDK
-* SQL Server or SQL Server LocalDB
-* Visual Studio 2022 or another compatible .NET development environment
+- .NET 9 SDK
+- SQL Server or SQL Server LocalDB
+- Entity Framework Core CLI (EF Core 9)
+- Git
 
-### Configuration
+### Clone the Repository
 
-Before running the API, configure the required application settings, including:
-
-* Database connection string
-* JWT authentication settings
-* CORS configuration
-* File upload settings
-* Logging configuration
-
-Sensitive configuration values should be provided through local configuration or environment-specific settings and should not be committed to source control.
-
-### Run the Project
-
-Clone the repository and open the project folder in Visual Studio or another compatible .NET development environment.
-
-Restore dependencies:
+The backend is part of the NewsPortal monorepo.
 
 ```bash
-dotnet restore
+git clone https://github.com/AliFani1382/NewsPortal.git
+cd NewsPortal/backend
 ```
 
-Apply the database migrations if required:
+### Configure Application Settings
+
+Before running the API, configure the required application settings:
+
+- Database connection string
+- JWT authentication key and settings
+- CORS configuration
+- SMTP settings, if email functionality is required
+- File upload settings
+- Logging configuration
+
+Use .NET User Secrets for local development or environment variables for deployment.
+
+For example, from the `backend` directory:
 
 ```bash
-dotnet ef database update
+dotnet user-secrets init --project NewsPortal.API/NewsPortal.API.csproj
 ```
 
-Build the solution:
+Set the required values using your own configuration:
 
 ```bash
-dotnet build
+dotnet user-secrets set "ConnectionStrings:sqlconnection" "YOUR_CONNECTION_STRING" --project NewsPortal.API/NewsPortal.API.csproj
+
+dotnet user-secrets set "Jwt:Key" "YOUR_LONG_RANDOM_SECRET" --project NewsPortal.API/NewsPortal.API.csproj
 ```
 
-Then run the API using Visual Studio or the .NET CLI.
+Do not use the example placeholder values as real credentials.
 
-Once the API is running, Swagger can be used to explore and test the available endpoints.
+### Restore Dependencies
 
-## 📂 Project Structure & Key Components
+```bash
+dotnet restore NewsPortal.slnx
+```
 
-The backend is organized into separate projects based on responsibility:
+### Apply Database Migrations
+
+Migrations are located in the `NewsPortal.Infrastructure` project, while the API project is used as the startup project.
+
+```bash
+dotnet ef database update --project NewsPortal.Infrastructure/NewsPortal.Infrastructure.csproj --startup-project NewsPortal.API/NewsPortal.API.csproj
+```
+
+### Build the Backend
+
+```bash
+dotnet build NewsPortal.slnx
+```
+
+### Run the API
+
+```bash
+dotnet run --project NewsPortal.API/NewsPortal.API.csproj
+```
+
+Once the API is running, use Swagger to explore and test the available endpoints.
+
+## Unit Testing
+
+The backend includes a dedicated test project:
+
+`NewsPortal.Application.Tests`
+
+The tests are written using:
+
+- xUnit
+- Moq
+- Microsoft.NET.Test.Sdk
+
+The current test suite covers application services, including NewsService functionality.
+
+Run all backend tests from the `backend` directory:
+
+```bash
+dotnet test NewsPortal.slnx
+```
+
+## Project Structure & Key Components
 
 ### NewsPortal.API
-
-Contains the HTTP API layer, including:
-
-* Controllers
-* Middleware
-* API configuration
-* Authentication and authorization setup
+Contains the HTTP API layer, including controllers, middleware, API configuration, and authentication setup.
 
 ### NewsPortal.Application
-
-Contains the application and business logic, including:
-
-* Services
-* DTOs
-* Interfaces
-* Validators
-* Application workflows
+Contains application services, DTOs, interfaces, validators, and business workflows.
 
 ### NewsPortal.Domain
-
-Contains the core domain models, including:
-
-* Entities
-* Enums
-* Domain models
+Contains the core entities, enums, and domain models.
 
 ### NewsPortal.Infrastructure
+Contains Entity Framework Core, database context and configurations, migrations, repositories, and infrastructure services.
 
-Contains infrastructure and data access implementations, including:
+### NewsPortal.Application.Tests
+Contains unit tests for application services and their business logic.
 
-* Entity Framework Core
-* Database context and configurations
-* Repositories
-* Infrastructure services
-* Data persistence
+## Related Documentation
 
-This structure keeps responsibilities separated and makes the project easier to understand and maintain.
+- [Frontend Documentation](../frontend/README.md)
+- [Main Repository](https://github.com/AliFani1382/NewsPortal)
+- [GitHub Profile](https://github.com/AliFani1382)
 
-## 📌 Key Features
+## Project Status
 
-The backend provides the core functionality required by a modern news platform, including:
+NewsPortal is a practical full-stack portfolio project developed with a focus on:
 
-* JWT authentication and role-based authorization
-* User and Admin management
-* News creation, editing, review, and publication workflow
-* Categories, cities, and tags
-* SEO-friendly unique slugs
-* Multiple images per news article
-* Comments and comment moderation
-* Reactions and bookmarks
-* Popular, featured, and related news
-* Notifications
-* Email verification
-* Password reset
-* Newsletter subscription
-* Request validation with FluentValidation
-* Global exception handling
-* Structured logging with Serilog
-* Rate limiting and security headers
-* Swagger / OpenAPI documentation
+- Maintainable backend architecture
+- Authentication and authorization
+- Database management with Entity Framework Core
+- Real-world business workflows
+- Unit testing
+- API validation and error handling
+- Security and application logging
+- RESTful API design
 
-## 📊 Project Status
+The backend is maintained alongside the React frontend in a single monorepository.
 
-The backend development is currently complete and provides the main API functionality required by the NewsPortal application.
+---
 
-The project has been developed as a practical full-stack project with a focus on:
-
-* Clean and maintainable backend architecture
-* Authentication and authorization
-* Database management with Entity Framework Core
-* Real-world business workflows
-* API validation and error handling
-* Security and application logging
-* RESTful API design
-
-The backend is designed to work with the NewsPortal React frontend through RESTful APIs.
+Built with **ASP.NET Core, .NET 9, Entity Framework Core, and SQL Server**.

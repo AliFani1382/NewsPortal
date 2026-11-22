@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { getAllCategories } from "../api/categoryApi";
 import { getAllCities } from "../api/cityApi";
 import { getAllTags } from "../api/tagsApi";
@@ -7,7 +7,6 @@ import { extractErrorMessage } from "../api/client";
 import { createNews } from "../api/newsApi";
 
 export default function NewsSubmit() {
-  const navigate = useNavigate();
 
   const [form, setForm] = useState({
     title: "",

@@ -409,19 +409,19 @@ Make sure the following are installed:
 Clone the repository:
 
 ```bash
-git clone https://github.com/AliFani1382/newsportal-frontend.git
+git clone https://github.com/AliFani1382/NewsPortal.git
 ```
 
-Navigate to the project directory:
+Navigate to the frontend directory:
 
 ```bash
-cd newsportal-frontend
+cd NewsPortal/frontend
 ```
 
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 ### Configure the Backend URL
@@ -513,49 +513,32 @@ The interface is fully responsive and adapts to small screens with a collapsible
 
 </details>
 
-## 🔗 Related Repository
+## 🔗 Related Documentation
 
-### Backend
+### Backend Documentation
 
-The frontend communicates with the NewsPortal backend API:
+See the [Backend README](../backend/README.md).
 
-https://github.com/AliFani1382/newsportal-backend
+### Main Repository
+
+[NewsPortal on GitHub](https://github.com/AliFani1382/NewsPortal)
 
 ### Developer
 
-GitHub profile:
-
-https://github.com/AliFani1382
-
-## 📊 Project Status
-
-The NewsPortal frontend is currently complete and integrated with the NewsPortal backend.
-
-The project was developed as a practical full-stack application with a focus on:
-
-* React application development
-* REST API integration
-* Authentication and authorization
-* Protected routing
-* State management
-* Reusable components
-* Administrative interfaces
-* User-facing news workflows
-* API error and authentication handling
-* Persian RTL user interface
+[GitHub Profile](https://github.com/AliFani1382)
 
 ## 🎯 Full-Stack Project
 
-NewsPortal consists of two main repositories:
+NewsPortal is maintained as a single monorepo containing two main applications:
 
 ```text
-NewsPortal
+NewsPortal/
 │
-├── Frontend
-│   └── React + Vite
+├── backend/
+│   └── ASP.NET Core Web API + .NET 9
 │
-└── Backend
-    └── ASP.NET Core Web API + .NET 9
+└── frontend/
+    └── React + Vite
 ```
 
 The frontend provides the user interface while the backend handles business logic, authentication, authorization, data persistence, and API services.
