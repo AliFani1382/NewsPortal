@@ -1,0 +1,14 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.db-shm
+*.db-wal
+[Ll]og/
+[Ll]ogs/
+
+# Uploaded news images generated during local development
+NewsPortal.API/wwwroot/uploads/news/*
