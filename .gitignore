@@ -48,3 +48,8 @@ SQL-Backups/
 
 # Generated uploaded files
 backend/NewsPortal.API/wwwroot/uploads/news/*
+
+# Visual Studio publish profiles
+**/Properties/PublishProfiles/
+*.pubxml
+*.publishsettings
