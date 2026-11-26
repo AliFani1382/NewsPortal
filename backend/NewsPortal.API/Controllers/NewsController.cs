@@ -1,10 +1,13 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using NewsPortal.API.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NewsPortal.API.Extensions;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.DTOs.News;
 using NewsPortal.Application.Service.News;
 using NewsPortal.Domain.Constants;
+using NewsPortal.Domain.Enums;
 using System.Security.Claims;
 
 namespace NewsPortal.API.Controllers;
@@ -27,10 +30,12 @@ public sealed class NewsController : ControllerBase
         [FromQuery] int pageSize = 10,
         [FromQuery] int? categoryId = null,
         [FromQuery] int? cityId = null,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null,
+        [FromQuery] NewsStatus? status = null)
     {
         var (_, isAdmin) = GetOptionalIdentity();
 
+        // "status" is honoured for admins only; everyone else sees Published.
         var response =
             await _newsService.GetPagedAsync(
                 pageNumber,
@@ -38,7 +43,30 @@ public sealed class NewsController : ControllerBase
                 categoryId,
                 cityId,
                 search,
-                isAdmin);
+                isAdmin,
+                status);
+
+        return response.ToHttpResult();
+    }
+
+    [HttpGet("mine")]
+    [Authorize]
+    public async Task<IActionResult> GetMine(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10)
+    {
+        var (userId, _) = GetOptionalIdentity();
+
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var response =
+            await _newsService.GetMyNewsAsync(
+                userId.Value,
+                pageNumber,
+                pageSize);
 
         return response.ToHttpResult();
     }
@@ -57,6 +85,7 @@ public sealed class NewsController : ControllerBase
 
     [HttpPost("{id:int}/view")]
     [AllowAnonymous]
+    [EnableRateLimiting("ViewCountRateLimit")]
     public async Task<IActionResult> IncrementView(
     int id)
     {
@@ -132,8 +161,11 @@ public sealed class NewsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Policy = AuthorizationPolicies.VerifiedEmail)]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(FileUploadLimits.MaxNewsRequestSize)]
+    [RequestFormLimits(
+    MultipartBodyLengthLimit = FileUploadLimits.MaxNewsRequestSize)]
     public async Task<IActionResult> Create(
         [FromForm] CreateNewsDto dto)
     {
@@ -159,12 +191,15 @@ public sealed class NewsController : ControllerBase
                     new { id = response.Data!.Id },
                     response));
     }
-[HttpPut("{id:int}")]
-[Authorize]
-[Consumes("multipart/form-data")]
-public async Task<IActionResult> Update(
-    int id,
-    [FromForm] UpdateNewsDto dto)
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = AuthorizationPolicies.VerifiedEmail)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(FileUploadLimits.MaxNewsRequestSize)]
+    [RequestFormLimits(
+    MultipartBodyLengthLimit = FileUploadLimits.MaxNewsRequestSize)]
+    public async Task<IActionResult> Update(
+        int id,
+        [FromForm] UpdateNewsDto dto)
     {
         if (!TryGetUserId(
                 out var userId,
@@ -185,7 +220,7 @@ public async Task<IActionResult> Update(
 
         return response.ToHttpResult();
     }
-    
+
 
     [HttpDelete("{id:int}")]
     [Authorize]

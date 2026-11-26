@@ -38,12 +38,20 @@ public class User : BaseEntity
         IsEmailVerified = false;
     }
 
-    public void UpdateProfile(
-        string fullName,
-        string email)
+    public void UpdateProfile(string fullName, string email)
     {
+        var emailChanged = !string.Equals(
+            Email,
+            email,
+            StringComparison.OrdinalIgnoreCase);
+
         FullName = fullName;
         Email = email;
+
+        if (emailChanged)
+        {
+            IsEmailVerified = false;
+        }
     }
     public void VerifyEmail()
     {

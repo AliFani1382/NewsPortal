@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 
+namespace NewsPortal.Application.DTOs.News;
+
 public class CreateNewsDto
 {
     public required string Title { get; set; }

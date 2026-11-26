@@ -9,6 +9,5 @@ namespace NewsPortal.Application.Interfaces
     public interface ISlugService
     {
         string Generate(string text);
-        Task<string> GenerateUniqueAsync(string slug);
     }
 }

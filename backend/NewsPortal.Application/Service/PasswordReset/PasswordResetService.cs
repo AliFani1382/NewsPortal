@@ -1,10 +1,11 @@
-﻿using System.Security.Cryptography;
-using NewsPortal.Application.Common;
+﻿using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
+using NewsPortal.Application.Common.Security;
 using NewsPortal.Application.DTOs.PasswordReset;
 using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Domain.Entities;
+
 
 namespace NewsPortal.Application.Service.PasswordReset;
 
@@ -15,25 +16,29 @@ public sealed class PasswordResetService : IPasswordResetService
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IEmailService _emailService;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
 
     public PasswordResetService(
         IUserRepository userRepository,
         IPasswordResetTokenRepository tokenRepository,
         IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
-        IEmailService emailService)
+        IEmailService emailService,
+        IRefreshTokenRepository refreshTokenRepository)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _emailService = emailService;
+        _refreshTokenRepository = refreshTokenRepository;
     }
 
     public async Task<ApiResponse<bool>> ForgotPasswordAsync(
         ForgotPasswordDto dto)
     {
-        var user = await _userRepository.GetByEmailAsync(dto.Email);
+        var user =
+            await _userRepository.GetByEmailAsync(dto.Email);
 
         if (user is null)
         {
@@ -42,14 +47,17 @@ public sealed class PasswordResetService : IPasswordResetService
                 "اگر ایمیل ثبت شده باشد، لینک بازیابی ارسال خواهد شد.");
         }
 
-        var token = Convert.ToBase64String(
-            RandomNumberGenerator.GetBytes(32));
+        // Invalidate previous valid reset tokens.
+        await _tokenRepository.RevokeAllValidForUserAsync(user.Id);
 
+        // Keep the raw token for the email.
+        var token = TokenHasher.GenerateToken();
         var expiresAt = DateTime.UtcNow.AddHours(1);
 
+        // Store only the hash in the database.
         var resetToken = new PasswordResetToken(
             user.Id,
-            token,
+            TokenHasher.Hash(token),
             expiresAt);
 
         await _tokenRepository.AddAsync(resetToken);
@@ -67,6 +75,7 @@ public sealed class PasswordResetService : IPasswordResetService
     public async Task<ApiResponse<bool>> ResetPasswordAsync(
         ResetPasswordDto dto)
     {
+        // Repository hashes the received token before lookup.
         var resetToken =
             await _tokenRepository.GetValidTokenAsync(dto.Token);
 
@@ -93,6 +102,10 @@ public sealed class PasswordResetService : IPasswordResetService
         user.ChangePassword(passwordHash);
 
         resetToken.MarkAsUsed();
+
+        // Revoke all active refresh sessions after password reset.
+        await _refreshTokenRepository.RevokeAllActiveForUserAsync(
+            user.Id);
 
         await _unitOfWork.CommitAsync();
 

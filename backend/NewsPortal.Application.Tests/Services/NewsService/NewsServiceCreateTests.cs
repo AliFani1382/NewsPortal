@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Moq;
+using NewsPortal.Application.DTOs.News;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.DTOs.Category;
 using NewsPortal.Application.Repositories;
@@ -201,7 +202,7 @@ namespace NewsPortal.Application.Tests.Services.News
 
             _newsRepository
                 .Setup(repository => repository.ExistsBySlugAsync(
-                    "test-news", It.IsAny<int>()))
+                    "test-news", It.IsAny<int?>()))
                 .ReturnsAsync(false);
 
             //Act

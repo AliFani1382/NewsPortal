@@ -7,14 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.12" />
   </ItemGroup>
 
   <ItemGroup>
 	  <ProjectReference Include="..\NewsPortal.Domain\NewsPortal.Domain.csproj" />
 	  <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Service\Email\" />
   </ItemGroup>
 
 </Project>

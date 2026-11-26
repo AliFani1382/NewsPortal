@@ -16,6 +16,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
     public override async Task<News?> GetByIdAsync(int id)
     {
         return await dbSet
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -34,6 +35,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -65,6 +67,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -88,6 +91,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -108,6 +112,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
     {
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -127,6 +132,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
     {
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -150,6 +156,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -184,6 +191,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -207,6 +215,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -245,6 +254,7 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         IQueryable<News> query = dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(n => n.City)
             .Include(n => n.Category)
             .Include(n => n.Writer)
@@ -290,5 +300,36 @@ public sealed class NewsRepository : Repository<News>, INewsRepository
 
         return (items, totalCount);
     }
-}
 
+    public async Task<(IReadOnlyList<News> Items, int TotalCount)>
+        GetPagedByWriterAsync(
+            int writerId,
+            int pageNumber,
+            int pageSize)
+    {
+        pageNumber = pageNumber < 1 ? 1 : pageNumber;
+        pageSize = pageSize < 1 ? 10 : Math.Min(pageSize, 100);
+
+        var query = dbSet
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(n => n.City)
+            .Include(n => n.Category)
+            .Include(n => n.Writer)
+            .Include(n => n.NewsTags)
+                .ThenInclude(nt => nt.Tag)
+            .Include(n => n.NewsImages)
+            .Where(n => n.WriterId == writerId);
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(n => n.PublicationDate)
+            .ThenByDescending(n => n.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+}

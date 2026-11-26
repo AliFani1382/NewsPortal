@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿
+using FluentValidation;
 using NewsPortal.Application.DTOs.Newsletter;
 
 namespace NewsPortal.Application.Validators.Newsletter;
@@ -8,12 +9,10 @@ public class UnsubscribeNewsletterValidator
 {
     public UnsubscribeNewsletterValidator()
     {
-        RuleFor(x => x.Email)
+        RuleFor(x => x.Token)
             .NotEmpty()
-            .WithMessage("ایمیل الزامی است.")
-            .EmailAddress()
-            .WithMessage("فرمت ایمیل نامعتبر است.")
-            .MaximumLength(320)
-            .WithMessage("ایمیل نمی‌تواند بیشتر از 320 کاراکتر باشد.");
+            .WithMessage("توکن لغو اشتراک الزامی است.")
+            .MaximumLength(256)
+            .WithMessage("توکن نامعتبر است.");
     }
 }

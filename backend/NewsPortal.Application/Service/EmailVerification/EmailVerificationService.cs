@@ -1,9 +1,11 @@
-﻿using System.Security.Cryptography;
-using NewsPortal.Application.Common;
+﻿using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
+using NewsPortal.Application.Common.Security;
 using NewsPortal.Application.DTOs.EmailVerification;
 using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
+using NewsPortal.Domain.Entities;
+
 
 namespace NewsPortal.Application.Service.EmailVerification;
 
@@ -64,6 +66,7 @@ public sealed class EmailVerificationService : IEmailVerificationService
             "ایمیل با موفقیت تأیید شد.");
     }
 
+
     public async Task<ApiResponse<bool>> ResendVerificationAsync(
         ResendVerificationDto dto)
     {
@@ -80,34 +83,35 @@ public sealed class EmailVerificationService : IEmailVerificationService
         var activeTokens =
             await _tokenRepository.GetValidTokensByUserIdAsync(user.Id);
 
-        foreach (var token in activeTokens)
-        {
-            token.MarkAsUsed();
-        }
+        // Generate a new verification token.
+        var verificationToken = TokenHasher.GenerateToken();
+        var expiresAt = DateTime.UtcNow.AddHours(24);
 
-        var verificationToken =
-            Convert.ToBase64String(
-                RandomNumberGenerator.GetBytes(32));
-
-        var expiresAt =
-            DateTime.UtcNow.AddHours(24);
-
-        var newToken =
-            new Domain.Entities.EmailVerificationToken(
-                user.Id,
-                verificationToken,
-                expiresAt);
+        // Store only the hash in the database.
+        var newToken = new EmailVerificationToken(
+            user.Id,
+            TokenHasher.Hash(verificationToken),
+            expiresAt);
 
         await _tokenRepository.AddAsync(newToken);
-
         await _unitOfWork.CommitAsync();
 
+        // Send the new verification email before invalidating old tokens.
         await _emailService.SendEmailVerificationEmailAsync(
             user.Email,
             verificationToken);
+
+        // Invalidate previous tokens only after successful email delivery.
+        foreach (var activeToken in activeTokens)
+        {
+            activeToken.MarkAsUsed();
+        }
+
+        await _unitOfWork.CommitAsync();
 
         return ApiResponse<bool>.Success(
             true,
             "اگر ایمیل ثبت شده باشد، لینک تأیید ارسال خواهد شد.");
     }
+
 }

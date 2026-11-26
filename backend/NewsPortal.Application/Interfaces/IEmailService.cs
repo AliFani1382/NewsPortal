@@ -9,4 +9,12 @@ public interface IEmailService
     Task SendEmailVerificationEmailAsync(
         string email,
         string token);
+
+    Task SendNewsletterConfirmationEmailAsync(
+        string email,
+        string token);
+
+    Task SendNewsletterUnsubscribeEmailAsync(
+        string email,
+        string token);
 }

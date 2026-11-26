@@ -53,7 +53,9 @@ public class AuthController : ControllerBase
 
         return successResponse.ToHttpResult();
     }
+
     [HttpPost("refresh")]
+    [EnableRateLimiting("RefreshRateLimit")]
     public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto dto)
     {
         var result = await _authService.RefreshTokenAsync(dto);
@@ -61,6 +63,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
+    [EnableRateLimiting("RefreshRateLimit")]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequestDto dto)
     {
         var result = await _authService.LogoutAsync(dto);

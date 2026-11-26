@@ -11,15 +11,15 @@ public sealed class CreateNewsDtoValidator
     {
         RuleFor(x => x.Title)
             .NotEmpty()
+            .WithMessage("عنوان خبر الزامی است.")
             .MaximumLength(200)
-            .WithMessage(
-                "عنوان خبر الزامی است و نباید بیشتر از 200 کاراکتر باشد.");
+            .WithMessage("عنوان خبر نباید بیشتر از 200 کاراکتر باشد.");
 
         RuleFor(x => x.Content)
             .NotEmpty()
+            .WithMessage("محتوای خبر الزامی است.")
             .MaximumLength(10000)
-            .WithMessage(
-                "محتوای خبر الزامی است و نباید بیشتر از 10000 کاراکتر باشد.");
+            .WithMessage("محتوای خبر نباید بیشتر از 10000 کاراکتر باشد.");
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)

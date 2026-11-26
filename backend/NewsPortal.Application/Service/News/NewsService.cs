@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
 using NewsPortal.Application.DTOs.News;
@@ -119,7 +120,7 @@ public sealed class NewsService : INewsService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null || news.Status != NewsStatus.Published)
         {
             return ApiResponse<bool>.Failure(
                 ApiErrorCode.NotFound,
@@ -158,7 +159,7 @@ public sealed class NewsService : INewsService
 
         var result =
             relatedNews
-                .Select(MapToDto)
+                .Select(news => MapToDto(news, summary: true))
                 .ToList();
 
         return ApiResponse<List<NewsDto>>.Success(
@@ -178,7 +179,7 @@ public sealed class NewsService : INewsService
 
         var result =
             popularNews
-                .Select(MapToDto)
+                .Select(news => MapToDto(news, summary: true))
                 .ToList();
 
         return ApiResponse<List<NewsDto>>.Success(
@@ -198,7 +199,7 @@ public sealed class NewsService : INewsService
 
         var result =
             featuredNews
-                .Select(MapToDto)
+                .Select(news => MapToDto(news, summary: true))
                 .ToList();
 
         return ApiResponse<List<NewsDto>>.Success(
@@ -236,8 +237,11 @@ public sealed class NewsService : INewsService
         int? categoryId,
         int? cityId,
         string? search,
-        bool isAdmin)
+        bool isAdmin,
+        NewsStatus? status = null)
     {
+        search = NormalizeSearch(search);
+
         pageNumber = pageNumber < 1
             ? 1
             : pageNumber;
@@ -247,7 +251,7 @@ public sealed class NewsService : INewsService
             : Math.Min(pageSize, 100);
 
         NewsStatus? statusFilter =
-            isAdmin ? null : NewsStatus.Published;
+            isAdmin ? status : NewsStatus.Published;
 
         var result =
             await _newsRepository.GetPagedNewsAsync(
@@ -259,7 +263,7 @@ public sealed class NewsService : INewsService
                 statusFilter);
 
         var items = result.Items
-            .Select(MapToDto)
+            .Select(news => MapToDto(news, summary: true))
             .ToList();
 
         var pagedResult =
@@ -271,6 +275,37 @@ public sealed class NewsService : INewsService
 
         return ApiResponse<PagedResult<NewsDto>>
             .Success(pagedResult);
+    }
+
+    public async Task<ApiResponse<PagedResult<NewsDto>>> GetMyNewsAsync(
+        int userId,
+        int pageNumber,
+        int pageSize)
+    {
+        pageNumber = pageNumber < 1
+            ? 1
+            : pageNumber;
+
+        pageSize = pageSize < 1
+            ? 10
+            : Math.Min(pageSize, 100);
+
+        var result =
+            await _newsRepository.GetPagedByWriterAsync(
+                userId,
+                pageNumber,
+                pageSize);
+
+        var items = result.Items
+            .Select(news => MapToDto(news, summary: true))
+            .ToList();
+
+        return ApiResponse<PagedResult<NewsDto>>.Success(
+            new PagedResult<NewsDto>(
+                items,
+                result.TotalCount,
+                pageNumber,
+                pageSize));
     }
 
     public async Task<ApiResponse<NewsDto>> CreateAsync(
@@ -321,34 +356,18 @@ public sealed class NewsService : INewsService
         var slug =
             await GenerateUniqueSlugAsync(dto.Title);
 
-        var savedImages =
-            new List<NewsImage>();
+        var imageError =
+            await ValidateImagesAsync(dto.ImageFiles);
 
-        for (int i = 0; i < dto.ImageFiles.Count; i++)
+        if (imageError is not null)
         {
-            var file = dto.ImageFiles[i];
-
-            var isValid =
-                await _imageValidator.IsValidAsync(file);
-
-            if (!isValid)
-            {
-                return ApiResponse<NewsDto>.Failure(
-                    ApiErrorCode.BadRequest,
-                    $"تصویر شماره {i + 1} معتبر نیست");
-            }
-
-            var imagePath =
-                await _fileService.SaveFileAsync(
-                    file,
-                    "news");
-
-            savedImages.Add(
-                new NewsImage(
-                    0,
-                    imagePath,
-                    i));
+            return ApiResponse<NewsDto>.Failure(
+                ApiErrorCode.BadRequest,
+                imageError);
         }
+
+        var savedImages =
+            await SaveImagesAsync(dto.ImageFiles);
 
         var news = new NewsEntity
         {
@@ -373,14 +392,23 @@ public sealed class NewsService : INewsService
                 });
         }
 
-        await _newsRepository.AddAsync(news);
-
-        foreach (var image in savedImages)
+        try
         {
-            news.NewsImages.Add(image);
-        }
+            await _newsRepository.AddAsync(news);
 
-        await _unitOfWork.CommitAsync();
+            foreach (var image in savedImages)
+            {
+                news.NewsImages.Add(image);
+            }
+
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            // Do not leave orphaned files on disk when the database write fails.
+            await DeleteSavedImagesAsync(savedImages);
+            throw;
+        }
 
         if (!isAdmin)
         {
@@ -471,37 +499,18 @@ public sealed class NewsService : INewsService
                 "یکی از تگ‌های انتخاب شده پیدا نشد");
         }
 
-        var newImages =
-            new List<NewsImage>();
+        var imageError =
+            await ValidateImagesAsync(dto.ImageFiles);
 
-        if (dto.ImageFiles.Count > 0)
+        if (imageError is not null)
         {
-            for (int i = 0; i < dto.ImageFiles.Count; i++)
-            {
-                var file = dto.ImageFiles[i];
-
-                var isValid =
-                    await _imageValidator.IsValidAsync(file);
-
-                if (!isValid)
-                {
-                    return ApiResponse<NewsDto>.Failure(
-                        ApiErrorCode.BadRequest,
-                        $"تصویر شماره {i + 1} معتبر نیست");
-                }
-
-                var imagePath =
-                    await _fileService.SaveFileAsync(
-                        file,
-                        "news");
-
-                newImages.Add(
-                    new NewsImage(
-                        0,
-                        imagePath,
-                        i));
-            }
+            return ApiResponse<NewsDto>.Failure(
+                ApiErrorCode.BadRequest,
+                imageError);
         }
+
+        var newImages =
+            await SaveImagesAsync(dto.ImageFiles);
 
         var oldImagePaths =
             news.NewsImages
@@ -549,7 +558,15 @@ public sealed class NewsService : INewsService
                 NewsStatus.PendingReview);
         }
 
-        await _unitOfWork.CommitAsync();
+        try
+        {
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await DeleteSavedImagesAsync(newImages);
+            throw;
+        }
 
         if (newImages.Count > 0)
         {
@@ -684,6 +701,66 @@ public sealed class NewsService : INewsService
             "وضعیت خبر با موفقیت تغییر کرد");
     }
 
+    /// <summary>Returns an error message, or null when every file is acceptable.</summary>
+    private async Task<string?> ValidateImagesAsync(
+        IReadOnlyList<IFormFile> files)
+    {
+        if (files.Count > FileUploadLimits.MaxImagesPerNews)
+        {
+            return FileUploadLimits.MaxImagesPerNewsMessage;
+        }
+
+        for (int i = 0; i < files.Count; i++)
+        {
+            if (!await _imageValidator.IsValidAsync(files[i]))
+            {
+                return $"تصویر شماره {i + 1} معتبر نیست";
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<List<NewsImage>> SaveImagesAsync(
+        IReadOnlyList<IFormFile> files)
+    {
+        var saved = new List<NewsImage>();
+
+        try
+        {
+            for (int i = 0; i < files.Count; i++)
+            {
+                var imagePath =
+                    await _fileService.SaveFileAsync(files[i], "news");
+
+                saved.Add(new NewsImage(0, imagePath, i));
+            }
+        }
+        catch
+        {
+            await DeleteSavedImagesAsync(saved);
+            throw;
+        }
+
+        return saved;
+    }
+
+    private async Task DeleteSavedImagesAsync(
+        IEnumerable<NewsImage> images)
+    {
+        foreach (var image in images)
+        {
+            try
+            {
+                await _fileService.DeleteFileAsync(image.ImagePath);
+            }
+            catch
+            {
+                // Best effort clean-up; never hide the original exception.
+            }
+        }
+    }
+
     private async Task<string> GenerateUniqueSlugAsync(
         string value,
         int? excludeId = null)
@@ -712,15 +789,46 @@ public sealed class NewsService : INewsService
         return slug;
     }
 
+    private const int MaxSearchLength = 100;
+    private const int SummaryLength = 300;
+
+    private static string? NormalizeSearch(string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return null;
+        }
+
+        search = search.Trim();
+
+        return search.Length > MaxSearchLength
+            ? search[..MaxSearchLength]
+            : search;
+    }
+
+    private static string ToSummary(string content)
+    {
+        return content.Length <= SummaryLength
+            ? content
+            : content[..SummaryLength].TrimEnd() + "…";
+    }
+
+    /// <param name="summary">
+    /// Lists return only the first characters of Content; the detail
+    /// endpoints return the full text.
+    /// </param>
     private static NewsDto MapToDto(
-        NewsEntity news)
+        NewsEntity news,
+        bool summary = false)
     {
         return new NewsDto
         {
             Id = news.Id,
             Title = news.Title,
             Slug = news.Slug,
-            Content = news.Content,
+            Content = summary ? ToSummary(news.Content) : news.Content,
+            IsFeatured = news.IsFeatured,
+            ViewCount = news.ViewCount,
             ImagePath = news.ImagePath,
             PublicationDate = news.PublicationDate,
             UpdatedAt = news.UpdatedAt,

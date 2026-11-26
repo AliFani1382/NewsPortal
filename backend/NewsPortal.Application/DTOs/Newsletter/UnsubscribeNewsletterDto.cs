@@ -1,6 +1,7 @@
-﻿namespace NewsPortal.Application.DTOs.Newsletter;
+﻿
+namespace NewsPortal.Application.DTOs.Newsletter;
 
 public class UnsubscribeNewsletterDto
 {
-    public required string Email { get; set; }
+    public required string Token { get; set; }
 }

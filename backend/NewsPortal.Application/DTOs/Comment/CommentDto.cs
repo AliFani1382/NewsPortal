@@ -14,5 +14,7 @@ public record CommentDto
 
     public required string Status { get; init; }
 
+    public string? NewsTitle { get; init; }
+
     public DateTime CreatedAt { get; init; }
 }

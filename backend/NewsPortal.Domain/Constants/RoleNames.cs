@@ -10,8 +10,6 @@ namespace NewsPortal.Domain.Constants
     {
         public const string User = "User";
         public const string Admin = "Admin";
-        public const string Writer = "Writer";
-      
 
     }
 }

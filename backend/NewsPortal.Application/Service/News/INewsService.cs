@@ -1,5 +1,6 @@
 ﻿using NewsPortal.Application.Common;
 using NewsPortal.Application.DTOs.News;
+using NewsPortal.Domain.Enums;
 
 namespace NewsPortal.Application.Service.News;
 
@@ -11,7 +12,13 @@ public interface INewsService
         int? categoryId,
         int? cityId,
         string? search,
-        bool isAdmin);
+        bool isAdmin,
+        NewsStatus? status = null);
+
+    Task<ApiResponse<PagedResult<NewsDto>>> GetMyNewsAsync(
+        int userId,
+        int pageNumber,
+        int pageSize);
 
     Task<ApiResponse<NewsDto>> GetByIdAsync(
         int id,

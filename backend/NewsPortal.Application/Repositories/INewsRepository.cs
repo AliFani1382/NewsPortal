@@ -45,4 +45,9 @@ public interface INewsRepository : IRepository<News>
         int? cityId,
         string? search,
         NewsStatus? statusFilter = null);
+
+    Task<(IReadOnlyList<News> Items, int TotalCount)> GetPagedByWriterAsync(
+        int writerId,
+        int pageNumber,
+        int pageSize);
 }

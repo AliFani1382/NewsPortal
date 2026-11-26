@@ -5,6 +5,7 @@ using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Application.Service.Notifications;
 using NewsPortal.Domain.Entities;
+using NewsPortal.Domain.Enums;
 
 namespace NewsPortal.Application.Service.Comments;
 
@@ -33,7 +34,8 @@ public sealed class CommentService : ICommentService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null ||
+            (!isAdmin && news.Status != NewsStatus.Published))
         {
             return ApiResponse<IReadOnlyList<CommentDto>>.Failure(
                 ApiErrorCode.NotFound,
@@ -62,7 +64,7 @@ public sealed class CommentService : ICommentService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null || news.Status != NewsStatus.Published)
         {
             return ApiResponse<CommentDto>.Failure(
                 ApiErrorCode.NotFound,
@@ -218,6 +220,7 @@ public sealed class CommentService : ICommentService
             UserName = comment.User?.Username ?? string.Empty,
             Content = comment.Content,
             Status = comment.Status.ToString(),
+            NewsTitle = comment.News?.Title,
             CreatedAt = comment.CreatedDate
         };
     }

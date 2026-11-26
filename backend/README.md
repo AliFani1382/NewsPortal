@@ -1,340 +1,115 @@
 # NewsPortal Backend
 
-The backend API for **NewsPortal**, a full-stack news platform built with **ASP.NET Core Web API and .NET 9**.
+ASP.NET Core 9 Web API for the NewsPortal news platform (layered architecture: Domain, Application, Infrastructure, API).
 
-This project follows a layered architecture and provides authentication, authorization, news management, content moderation, database persistence, and other services required by the NewsPortal frontend.
+## Features
 
-## Project Overview
+- Registration, login, JWT access tokens (30 min) and **rotating refresh tokens** (7 days)
+- Email verification and password reset (tokens are stored **hashed**, SHA-256)
+- News workflow: `Draft` -> `PendingReview` -> `Published` / `Rejected`
+- Categories, cities, tags, multi-image news, slugs, featured / popular / related news
+- Comments with moderation, reactions, bookmarks, notifications
+- Newsletter with double opt-in and unsubscribe tokens
+- Rate limiting, security headers, CORS, Serilog file logging, global exception handling
 
-NewsPortal provides backend services for:
+## News statuses
 
-- User authentication and authorization
-- News creation, editing, and publication workflow
-- Categories, cities, and tags
-- Multiple images for news articles
-- Comments and moderation
-- Reactions and bookmarks
-- Notifications
-- Newsletter subscriptions
-- Email verification and password reset
-- Popular, featured, and related news
-- SEO-friendly news slugs
-- Request validation and error handling
-- Logging and API security features
+| Status | Meaning | Visible to |
+| --- | --- | --- |
+| `Draft` | Saved, not submitted | author, admin |
+| `PendingReview` | Waiting for an admin | author, admin |
+| `Published` | Public | everyone |
+| `Rejected` | Declined by an admin | author, admin |
 
-The API communicates with the React frontend through RESTful endpoints.
+Comments, reactions, bookmarks and view counting only work on **published** news; unpublished news returns `404` to everyone else.
 
-## Tech Stack
-
-### Backend
-- C#
-- .NET 9
-- ASP.NET Core Web API
-- Entity Framework Core
-- LINQ
-- RESTful APIs
-- Dependency Injection
-- JWT Authentication & Authorization
-- FluentValidation
-
-### Database
-- SQL Server
-- Entity Framework Core
-- EF Core Migrations
-
-### Architecture & Design Patterns
-- Layered Architecture
-- Repository Pattern
-- Unit of Work
-- DTOs
-- Service Layer
-- SOLID Principles
-
-### Development & Infrastructure
-- Swagger / OpenAPI
-- Serilog
-- Global Exception Handling
-- Rate Limiting
-- CORS
-- Security Headers
-- Git & GitHub
-
-## Architecture
-
-The backend follows a layered architecture that separates API responsibilities, application logic, domain models, and infrastructure concerns.
-
-```text
-backend/
-│
-├── NewsPortal.API/
-│   ├── Controllers/
-│   ├── Middleware/
-│   └── Program.cs
-│
-├── NewsPortal.Application/
-│   ├── DTOs/
-│   ├── Services/
-│   ├── Interfaces/
-│   └── Validators/
-│
-├── NewsPortal.Domain/
-│   ├── Entities/
-│   └── Enums/
-│
-├── NewsPortal.Infrastructure/
-│   ├── Persistence/
-│   ├── Migrations/
-│   ├── Repositories/
-│   └── Services/
-│
-├── NewsPortal.Application.Tests/
-│   └── Services/
-│
-└── NewsPortal.slnx
-```
-
-### Layer Responsibilities
-
-- **API:** HTTP endpoints, controllers, middleware, authentication configuration, and application startup.
-- **Application:** Business logic, services, DTOs, interfaces, validation, and application workflows.
-- **Domain:** Core entities, enums, and domain models.
-- **Infrastructure:** Database access, Entity Framework Core, repositories, migrations, and infrastructure implementations.
-- **Application.Tests:** Unit tests for application services.
-
-This separation helps keep the codebase maintainable, testable, and easier to extend.
-
-## Authentication & Authorization
-
-The API uses JWT-based authentication and role-based authorization to secure protected endpoints.
-
-### Authentication
-- User registration and login
-- JWT access tokens
-- Password hashing
-- Email verification
-- Password reset flow
-- Protected API endpoints
-
-### Authorization
-- Role-based access control
-- User and Admin roles
-- Admin-only operations
-- Resource ownership checks
-- ASP.NET Core authorization attributes
-
-## News Workflow & Publication
-
-NewsPortal implements a publication workflow that allows users to submit news while giving administrators control over the publishing process.
-
-### News Statuses
-
-- **Draft:** News that is still being prepared.
-- **PendingReview:** News submitted by a regular user and waiting for administrator review.
-- **Published:** News approved and available for public access.
-
-Regular users can submit news for review. Administrators can review submissions, publish approved content, and manage protected resources.
-
-## Database & Entity Framework Core
-
-NewsPortal uses **SQL Server** as its relational database and **Entity Framework Core** for data access and database management.
-
-### Database Features
-- Code-first approach
-- EF Core migrations
-- Entity relationships and configurations
-- LINQ-based data queries
-- Repository-based data access
-- Unit of Work pattern
-
-The Infrastructure layer contains the database context, migrations, repositories, and persistence implementations.
-
-### Main Data Areas
-- Users and roles
-- News articles
-- Categories and cities
-- Tags
-- News images
-- Comments
-- Reactions
-- Bookmarks
-- Notifications
-- Newsletter subscriptions
-- Email verification and password reset workflows
-
-## API Documentation & Swagger
-
-Swagger / OpenAPI is integrated into the project to provide interactive API documentation and make endpoint testing easier during development.
-
-The API includes endpoints for authentication, news management, categories, cities, tags, comments, reactions, bookmarks, notifications, newsletter subscriptions, and profile management.
-
-## Error Handling, Validation & Logging
-
-The backend includes centralized mechanisms for validation, error handling, and application logging.
-
-### Validation
-- FluentValidation for request validation
-- Validation of user input and API requests
-- Business rule validation in the application layer
-
-### Error Handling
-- Global exception handling middleware
-- Consistent API error responses
-- Centralized handling of unexpected application errors
-
-### Logging
-- Serilog for structured application logging
-- Logging of important application events and errors
-
-## Security & API Protection
-
-The API includes several security mechanisms:
-
-- JWT-based authentication
-- Role-based authorization
-- Protected API endpoints
-- Resource ownership checks
-- Rate limiting
-- CORS configuration
-- Security headers
-- Validation of incoming API requests
-
-Sensitive configuration values must be provided through User Secrets or environment variables and must not be committed to source control.
-
-## Getting Started
-
-### Prerequisites
-
-Make sure the following tools are installed:
-
-- .NET 9 SDK
-- SQL Server or SQL Server LocalDB
-- Entity Framework Core CLI (EF Core 9)
-- Git
-
-### Clone the Repository
-
-The backend is part of the NewsPortal monorepo.
+## Getting started
 
 ```bash
-git clone https://github.com/AliFani1382/NewsPortal.git
-cd NewsPortal/backend
+dotnet restore
+dotnet tool restore                      # installs dotnet-ef 9.0.x
+dotnet ef database update --project NewsPortal.Infrastructure --startup-project NewsPortal.API
+dotnet run --project NewsPortal.API
+dotnet test
 ```
 
-### Configure Application Settings
+### Configuration
 
-Before running the API, configure the required application settings:
+Never commit secrets. Use `dotnet user-secrets` (development) or environment variables (production; `__` replaces `:`).
 
-- Database connection string
-- JWT authentication key and settings
-- CORS configuration
-- SMTP settings, if email functionality is required
-- File upload settings
-- Logging configuration
+| Key | Required | Description |
+| --- | --- | --- |
+| `ConnectionStrings:sqlconnection` | yes | SQL Server connection string |
+| `Jwt:Key` | yes | Signing key, at least 32 characters |
+| `Jwt:Issuer`, `Jwt:Audience` | yes | JWT issuer / audience |
+| `Jwt:AccessTokenExpiryInMinutes` | no | Default 30 |
+| `Jwt:RefreshTokenExpiryInDays` | no | Default 7 |
+| `Cors:AllowedOrigins` | yes | Array of frontend origins |
+| `Frontend:BaseUrl` | yes | Used in email links (`/verify-email`, `/reset-password`, `/newsletter/...`) |
+| `Email:SmtpHost`, `Email:SmtpPort`, `Email:Username`, `Email:Password`, `Email:FromEmail`, `Email:FromName` | yes | SMTP (MailKit). Port 465 = implicit TLS, otherwise STARTTLS. Without SMTP, emails fail (registration still succeeds; users can "resend verification") |
+| `Seed:Admin:Username`, `Seed:Admin:Email`, `Seed:Admin:Password`, `Seed:Admin:FullName` | first run | Creates the **first admin** only when no admin exists (email pre-verified) |
+| `ForwardedHeaders:KnownProxies` | behind a proxy | IPs of your reverse proxy so rate limiting sees the real client IP |
+| `ForwardedHeaders:TrustAllProxies` | optional | `true` only if the API is not reachable directly from the internet |
 
-Use .NET User Secrets for local development or environment variables for deployment.
-
-For example, from the `backend` directory:
+Example (development):
 
 ```bash
-dotnet user-secrets init --project NewsPortal.API/NewsPortal.API.csproj
+cd NewsPortal.API
+dotnet user-secrets set "Jwt:Key" "<at-least-32-random-characters>"
+dotnet user-secrets set "Email:Password" "<smtp-app-password>"
+dotnet user-secrets set "Seed:Admin:Username" "admin"
+dotnet user-secrets set "Seed:Admin:Email" "admin@example.com"
+dotnet user-secrets set "Seed:Admin:Password" "<strong-password>"
 ```
 
-Set the required values using your own configuration:
+## Security notes
 
-```bash
-dotnet user-secrets set "ConnectionStrings:sqlconnection" "YOUR_CONNECTION_STRING" --project NewsPortal.API/NewsPortal.API.csproj
+- Email must be verified to submit news or comments (policy `VerifiedEmail`, checked against the database). Changing the email resets verification and invalidates old verification links.
+- Refresh, reset and verification tokens are hashed in the database; changing/resetting a password or changing a role revokes all refresh tokens; a new forgot-password request invalidates older links.
+- Every authenticated request re-checks that the account is active and that the role matches the token.
+- An admin cannot change their own role (so the last admin can never be demoted).
+- Login runs a BCrypt verification even for unknown users and only reveals an inactive account after a correct password.
+- Uploads: jpg/png/webp, 2 MB per file, max 10 images per news, request size limited, magic-byte check, images are **re-encoded** (EXIF/GPS/XMP removed, EXIF rotation applied, max 4096 px), files are deleted if the database write fails.
+- Newsletter: double opt-in, hashed tokens, a 5-minute per-email throttle, identical responses for known/unknown emails.
 
-dotnet user-secrets set "Jwt:Key" "YOUR_LONG_RANDOM_SECRET" --project NewsPortal.API/NewsPortal.API.csproj
-```
+### Rate limits (per client IP)
 
-Do not use the example placeholder values as real credentials.
+| Policy | Limit |
+| --- | --- |
+| Login | 5 / minute |
+| Register | 5 / 15 min |
+| Forgot password, Resend verification | 3 / 15 min |
+| Refresh, Logout | 20 / minute |
+| Newsletter subscribe | 3 / 15 min |
+| Newsletter confirm | 5 / minute |
+| Newsletter unsubscribe | 5 / 15 min |
+| View counter (`POST /news/{id}/view`) | 1 / 30 min per IP and news |
 
-### Restore Dependencies
+Exceeded limits return `429`.
 
-```bash
-dotnet restore NewsPortal.slnx
-```
+## API
 
-### Apply Database Migrations
+All responses use `ApiResponse<T>`: `{ isSuccess, data, message, errors, errorCode }`. Messages are in Persian.
 
-Migrations are located in the `NewsPortal.Infrastructure` project, while the API project is used as the startup project.
+| Area | Endpoints |
+| --- | --- |
+| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password` |
+| News | `GET /api/news` (`pageNumber`, `pageSize`, `categoryId`, `cityId`, `search` max 100 chars, `status` admin only), `GET /api/news/mine`, `GET /api/news/{id}`, `GET /api/news/by-slug/{slug}`, `GET /api/news/popular|featured`, `GET /api/news/{id}/related`, `POST /api/news/{id}/view`, `POST/PUT /api/news` (verified email), `DELETE /api/news/{id}`, `PUT /api/news/{id}/status` (admin), `PUT /api/news/{id}/featured` (admin) |
+| Lookups | `/api/categories`, `/api/cities`, `/api/tags` (write = admin) |
+| Comments | `GET/POST /api/news/{id}/comments`, `GET /api/comments/pending`, `PUT /api/comments/{id}/approve|reject`, `DELETE /api/comments/{id}` |
+| Reactions / bookmarks | `GET/PUT /api/news/{id}/reaction`, `GET /api/bookmarks`, `GET/POST/DELETE /api/news/{id}/bookmark` |
+| Profile / users | `GET/PUT /api/profile`, `PUT /api/profile/change-password`, `GET /api/users`, `PUT /api/users/{id}/role` (admin) |
+| Notifications | `GET /api/notifications`, `unread-count`, `PUT {id}/read`, `read-all` |
+| Newsletter | `POST /api/newsletter/subscribe`, `confirm`, `unsubscribe` |
 
-```bash
-dotnet ef database update --project NewsPortal.Infrastructure/NewsPortal.Infrastructure.csproj --startup-project NewsPortal.API/NewsPortal.API.csproj
-```
+List endpoints return a **summary** (first 300 characters of `content`); the detail endpoints return the full text.
 
-### Build the Backend
+## Tests
 
-```bash
-dotnet build NewsPortal.slnx
-```
+`dotnet test` runs the unit tests (xUnit + Moq): news service, bookmark/comment/reaction status rules, newsletter, token hashing. Integration tests for authentication and password reset are still missing.
 
-### Run the API
+## Known limitations
 
-```bash
-dotnet run --project NewsPortal.API/NewsPortal.API.csproj
-```
-
-Once the API is running, use Swagger to explore and test the available endpoints.
-
-## Unit Testing
-
-The backend includes a dedicated test project:
-
-`NewsPortal.Application.Tests`
-
-The tests are written using:
-
-- xUnit
-- Moq
-- Microsoft.NET.Test.Sdk
-
-The current test suite covers application services, including NewsService functionality.
-
-Run all backend tests from the `backend` directory:
-
-```bash
-dotnet test NewsPortal.slnx
-```
-
-## Project Structure & Key Components
-
-### NewsPortal.API
-Contains the HTTP API layer, including controllers, middleware, API configuration, and authentication setup.
-
-### NewsPortal.Application
-Contains application services, DTOs, interfaces, validators, and business workflows.
-
-### NewsPortal.Domain
-Contains the core entities, enums, and domain models.
-
-### NewsPortal.Infrastructure
-Contains Entity Framework Core, database context and configurations, migrations, repositories, and infrastructure services.
-
-### NewsPortal.Application.Tests
-Contains unit tests for application services and their business logic.
-
-## Related Documentation
-
-- [Frontend Documentation](../frontend/README.md)
-- [Main Repository](https://github.com/AliFani1382/NewsPortal)
-- [GitHub Profile](https://github.com/AliFani1382)
-
-## Project Status
-
-NewsPortal is a practical full-stack portfolio project developed with a focus on:
-
-- Maintainable backend architecture
-- Authentication and authorization
-- Database management with Entity Framework Core
-- Real-world business workflows
-- Unit testing
-- API validation and error handling
-- Security and application logging
-- RESTful API design
-
-The backend is maintained alongside the React frontend in a single monorepository.
-
----
-
-Built with **ASP.NET Core, .NET 9, Entity Framework Core, and SQL Server**.
+- Newsletter dispatch (sending issues) is not implemented. Unsubscribe tokens are stored hashed and emailed once at confirmation; when sending issues is added, generate per-issue signed links (for example an HMAC of the address) instead of relying on the stored hash.
+- Search uses `LIKE` on `nvarchar(max)`; for large databases add a SQL Server full-text index.
+- `FluentValidation.AspNetCore` (automatic validation) is deprecated upstream but still works; plan a migration to manual validation filters.

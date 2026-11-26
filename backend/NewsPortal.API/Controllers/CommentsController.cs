@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NewsPortal.API.Authorization;
 using NewsPortal.API.Extensions;
 using NewsPortal.Application.DTOs.Comments;
 using NewsPortal.Application.Interfaces;
@@ -36,7 +38,7 @@ public class CommentsController : ControllerBase
     }
 
     [HttpPost("news/{newsId:int}/comments")]
-    [Authorize]
+    [Authorize(Policy = AuthorizationPolicies.VerifiedEmail)]
     public async Task<IActionResult> Create(
         int newsId,
         [FromBody] CreateCommentDto dto)

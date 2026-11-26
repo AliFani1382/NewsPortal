@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using NewsPortal.Application.Common.Security;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Domain.Entities;
 using NewsPortal.Infrastructure.Persistence;
@@ -15,8 +16,10 @@ public sealed class RefreshTokenRepository
 
     public async Task<RefreshToken?> GetActiveTokenAsync(string token)
     {
+        var hashedToken = TokenHasher.Hash(token);
+
         return await dbSet.FirstOrDefaultAsync(t =>
-            t.Token == token &&
+            (t.Token == hashedToken || t.Token == token) &&
             !t.IsRevoked &&
             t.ExpiresAt > DateTime.UtcNow);
     }

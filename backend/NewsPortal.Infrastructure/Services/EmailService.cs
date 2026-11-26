@@ -1,7 +1,9 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.Extensions.Configuration;
+using MimeKit;
 using NewsPortal.Application.Interfaces;
 using System.Net;
-using System.Net.Mail;
 
 namespace NewsPortal.Infrastructure.Services;
 
@@ -114,6 +116,102 @@ public sealed class EmailService : IEmailService
         await SendEmailAsync(email, subject, htmlBody);
     }
 
+
+    public async Task SendNewsletterConfirmationEmailAsync(
+        string email,
+        string token)
+    {
+        var frontendBaseUrl = GetRequiredSetting("Frontend:BaseUrl");
+
+        var encodedToken = Uri.EscapeDataString(token);
+
+        var confirmationUrl =
+            $"{frontendBaseUrl.TrimEnd('/')}/newsletter/confirm?token={encodedToken}";
+
+        var subject = "تأیید عضویت در خبرنامه - NewsPortal";
+
+        var htmlBody = $"""
+        <!DOCTYPE html>
+        <html lang="fa" dir="rtl">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>{subject}</title>
+        </head>
+        <body style="font-family: Tahoma, Arial, sans-serif; direction: rtl; line-height: 1.8;">
+            <h2>تأیید عضویت در خبرنامه</h2>
+
+            <p>
+                برای تکمیل عضویت خود در خبرنامه NewsPortal،
+                روی لینک زیر کلیک کنید:
+            </p>
+
+            <p>
+                <a href="{HtmlEncode(confirmationUrl)}">
+                    تأیید عضویت
+                </a>
+            </p>
+
+            <p>
+                این لینک به مدت ۲۴ ساعت معتبر است.
+            </p>
+
+            <p>
+                اگر شما درخواست عضویت نداده‌اید، این ایمیل را نادیده بگیرید.
+            </p>
+        </body>
+        </html>
+        """;
+
+        await SendEmailAsync(email, subject, htmlBody);
+    }
+
+    public async Task SendNewsletterUnsubscribeEmailAsync(
+        string email,
+        string token)
+    {
+        var frontendBaseUrl = GetRequiredSetting("Frontend:BaseUrl");
+
+        var encodedToken = Uri.EscapeDataString(token);
+
+        var unsubscribeUrl =
+            $"{frontendBaseUrl.TrimEnd('/')}/newsletter/unsubscribe?token={encodedToken}";
+
+        var subject = "لینک لغو عضویت خبرنامه - NewsPortal";
+
+        var htmlBody = $"""
+        <!DOCTYPE html>
+        <html lang="fa" dir="rtl">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>{subject}</title>
+        </head>
+        <body style="font-family: Tahoma, Arial, sans-serif; direction: rtl; line-height: 1.8;">
+            <h2>لغو عضویت خبرنامه</h2>
+
+            <p>
+                برای لغو عضویت خود در خبرنامه NewsPortal،
+                روی لینک زیر کلیک کنید:
+            </p>
+
+            <p>
+                <a href="{HtmlEncode(unsubscribeUrl)}">
+                    لغو عضویت
+                </a>
+            </p>
+
+            <p>
+                اگر شما درخواست لغو عضویت نداده‌اید، این ایمیل را نادیده بگیرید.
+            </p>
+        </body>
+        </html>
+        """;
+
+        await SendEmailAsync(email, subject, htmlBody);
+    }
+
+
     private async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -132,23 +230,24 @@ public sealed class EmailService : IEmailService
                 "Email:SmtpPort configuration is invalid.");
         }
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(fromEmail, fromName),
-            Subject = subject,
-            Body = htmlBody,
-            IsBodyHtml = true
-        };
+        var message = new MimeMessage();
 
-        message.To.Add(recipient);
+        message.From.Add(new MailboxAddress(fromName, fromEmail));
+        message.To.Add(MailboxAddress.Parse(recipient));
+        message.Subject = subject;
+        message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
-        using var smtpClient = new SmtpClient(smtpHost, smtpPort)
-        {
-            EnableSsl = true,
-            Credentials = new NetworkCredential(username, password)
-        };
+        // 465 = implicit TLS, everything else (587, 25) = STARTTLS.
+        var security = smtpPort == 465
+            ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls;
 
-        await smtpClient.SendMailAsync(message);
+        using var client = new SmtpClient();
+
+        await client.ConnectAsync(smtpHost, smtpPort, security);
+        await client.AuthenticateAsync(username, password);
+        await client.SendAsync(message);
+        await client.DisconnectAsync(true);
     }
 
     private string GetRequiredSetting(string key)

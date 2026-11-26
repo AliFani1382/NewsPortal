@@ -39,13 +39,4 @@ public sealed class SlugService : ISlugService
             .Replace('ۀ', 'ه')
             .Replace('ة', 'ه');
     }
-    public Task<string> GenerateUniqueAsync(string text)
-    {
-        var slug = text
-            .Trim()
-            .ToLowerInvariant()
-            .Replace(" ", "_");
-        return Task.FromResult(slug);
-
-    }
 }

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NewsPortal.API.Extensions;
 using NewsPortal.Application.DTOs.Newsletter;
@@ -25,6 +26,16 @@ public class NewsletterController : ControllerBase
     {
         var response =
             await _newsletterService.SubscribeAsync(dto);
+
+        return response.ToHttpResult();
+    }
+
+    [HttpPost("confirm")]
+    public async Task<IActionResult> ConfirmSubscription(
+        [FromBody] ConfirmNewsletterSubscriptionDto dto)
+    {
+        var response =
+            await _newsletterService.ConfirmSubscriptionAsync(dto);
 
         return response.ToHttpResult();
     }

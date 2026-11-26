@@ -17,6 +17,8 @@ public class CreateTagValidator : AbstractValidator<CreateTagDto>
             .NotEmpty()
             .WithMessage("Slug الزامی است.")
             .MaximumLength(150)
-            .WithMessage("Slug نمی‌تواند بیشتر از 150 کاراکتر باشد.");
+            .WithMessage("Slug نمی‌تواند بیشتر از 150 کاراکتر باشد.")
+            .Matches(@"^[^\s/\\?#%]+$")
+            .WithMessage("Slug نباید شامل فاصله یا کاراکترهای / \\ ? # % باشد.");
     }
 }

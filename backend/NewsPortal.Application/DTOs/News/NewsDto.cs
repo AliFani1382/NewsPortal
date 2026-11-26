@@ -12,6 +12,8 @@ public record NewsDto
     public DateTime PublicationDate { get; init; }
     public DateTime? UpdatedAt { get; init; }
     public string Status { get; init; } = string.Empty;
+    public bool IsFeatured { get; init; }
+    public int ViewCount { get; init; }
     public int? CityId { get; init; }
     public string? CityName { get; init; }
     public int? CategoryId { get; init; }

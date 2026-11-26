@@ -12,3 +12,18 @@
 
 # Uploaded news images generated during local development
 NewsPortal.API/wwwroot/uploads/news/*
+
+# Runtime logs / local secrets
+Logs/
+**/Logs/
+*.csproj.user
+appsettings.*.local.json
+
+# Environment-specific configuration
+appsettings.Development.json
+appsettings.Production.json
+
+# Environment variables
+.env
+.env.*
+!.env.example

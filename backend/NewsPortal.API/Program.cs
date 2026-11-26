@@ -1,11 +1,15 @@
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using NewsPortal.API.Authorization;
 using NewsPortal.API.Middlewares;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
@@ -31,6 +35,8 @@ using NewsPortal.Infrastructure.Persistence.Seed;
 using NewsPortal.Infrastructure.Repositories;
 using NewsPortal.Infrastructure.Services;
 using Serilog;
+using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -39,6 +45,41 @@ using System.Threading.RateLimiting;
 Console.OutputEncoding = Encoding.UTF8;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Behind a reverse proxy / load balancer the client IP (used by rate limiting)
+// comes from X-Forwarded-For. It is only trusted from the proxies listed in
+// ForwardedHeaders:KnownProxies (or from any sender when TrustAllProxies=true,
+// which is only safe if the app is NOT reachable directly from the internet).
+var knownProxies = builder.Configuration
+    .GetSection("ForwardedHeaders:KnownProxies")
+    .Get<string[]>() ?? Array.Empty<string>();
+
+var trustAllProxies = builder.Configuration
+    .GetValue<bool>("ForwardedHeaders:TrustAllProxies");
+
+var useForwardedHeaders = knownProxies.Length > 0 || trustAllProxies;
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    options.ForwardLimit = 1;
+
+    if (trustAllProxies)
+    {
+        options.KnownNetworks.Clear();
+        options.KnownProxies.Clear();
+    }
+
+    foreach (var proxy in knownProxies)
+    {
+        if (IPAddress.TryParse(proxy, out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+});
 
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
@@ -51,6 +92,12 @@ builder.Services
         options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     });
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit =
+        FileUploadLimits.MaxNewsRequestSize;
+});
 
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
@@ -162,9 +209,57 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(key),
             ClockSkew = TimeSpan.Zero
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            // Re-check the account on every authenticated request so that a
+            // deactivated user or a changed role takes effect immediately
+            // instead of after the access token expires.
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?
+                    .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                var roleClaim = context.Principal?
+                    .FindFirst(ClaimTypes.Role)?.Value;
+
+                if (!int.TryParse(userIdClaim, out var userId))
+                {
+                    context.Fail("Invalid token.");
+                    return;
+                }
+
+                var userRepository = context.HttpContext.RequestServices
+                    .GetRequiredService<IUserRepository>();
+
+                var user = await userRepository.GetByIdAsync(userId);
+
+                if (user is null ||
+                    !user.IsActive ||
+                    !string.Equals(
+                        user.Role?.Name,
+                        roleClaim,
+                        StringComparison.Ordinal))
+                {
+                    context.Fail("Token is no longer valid.");
+                }
+            }
+        };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(
+        AuthorizationPolicies.VerifiedEmail,
+        policy => policy
+            .RequireAuthenticatedUser()
+            .AddRequirements(new VerifiedEmailRequirement()));
+});
+
+builder.Services.AddScoped<IAuthorizationHandler, VerifiedEmailHandler>();
+builder.Services.AddSingleton<
+    IAuthorizationMiddlewareResultHandler,
+    ApiAuthorizationResultHandler>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -207,6 +302,58 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(15),
             QueueLimit = 0
         }));
+    options.AddPolicy("NewsletterSubscribeRateLimit", httpContext =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 3,
+            Window = TimeSpan.FromMinutes(15),
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("NewsletterConfirmRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("NewsletterUnsubscribeRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("RefreshRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("ViewCountRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"{httpContext.Connection.RemoteIpAddress}:{httpContext.Request.RouteValues["id"]}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 1,
+                Window = TimeSpan.FromMinutes(30),
+                QueueLimit = 0
+            }));
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -275,17 +422,39 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
-});    
+});
 
 var app = builder.Build();
 
 
 using (var scope = app.Services.CreateScope())
 {
-    var context = scope.ServiceProvider
-        .GetRequiredService<ApplicationDBContext>();
+    try
+    {
+        var context = scope.ServiceProvider
+            .GetRequiredService<ApplicationDBContext>();
 
-    await DatabaseSeeder.SeedAsync(context);
+
+
+        await DatabaseSeeder.SeedAsync(context);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(
+            ex,
+            "Database seeding failed. Make sure the database exists and migrations are applied (dotnet ef database update).");
+
+        // In production fail fast; in development let the API start so Swagger still works.
+        if (!app.Environment.IsDevelopment())
+        {
+            throw;
+        }
+    }
+}
+
+if (useForwardedHeaders)
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseExceptionHandler();

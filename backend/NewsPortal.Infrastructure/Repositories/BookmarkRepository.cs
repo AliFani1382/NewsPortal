@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Domain.Entities;
 using NewsPortal.Infrastructure.Persistence;
@@ -29,7 +30,18 @@ public sealed class BookmarkRepository
     {
         return await dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.News)
+                .ThenInclude(n => n.City)
+            .Include(b => b.News)
+                .ThenInclude(n => n.Category)
+            .Include(b => b.News)
+                .ThenInclude(n => n.Writer)
+            .Include(b => b.News)
+                .ThenInclude(n => n.NewsTags)
+                    .ThenInclude(nt => nt.Tag)
+            .Include(b => b.News)
+                .ThenInclude(n => n.NewsImages)
             .Where(b => b.UserId == userId)
             .OrderByDescending(b => b.CreatedDate)
             .ThenByDescending(b => b.Id)

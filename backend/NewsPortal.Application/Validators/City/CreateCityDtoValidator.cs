@@ -9,6 +9,6 @@ public class CreateCityDtoValidator : AbstractValidator<CreateCityDto>
     {
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("نام شهر نباید خالی باشد.")
-            .MaximumLength(50).WithMessage("نام شهر نمی‌تواند بیشتر از ۵۰ کاراکتر باشد.");
+            .MaximumLength(100).WithMessage("نام شهر نمی‌تواند بیشتر از ۱۰۰ کاراکتر باشد.");
     }
 }

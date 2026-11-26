@@ -1,4 +1,5 @@
-﻿using NewsPortal.Application.Common;
+﻿
+using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
 using NewsPortal.Application.DTOs.Reactions;
 using NewsPortal.Application.Interfaces;
@@ -31,7 +32,7 @@ public sealed class ReactionService : IReactionService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null || news.Status != NewsStatus.Published)
         {
             return ApiResponse<ReactionDto>.Failure(
                 ApiErrorCode.NotFound,
@@ -70,7 +71,7 @@ public sealed class ReactionService : IReactionService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null || news.Status != NewsStatus.Published)
         {
             return ApiResponse<ReactionDto>.Failure(
                 ApiErrorCode.NotFound,
@@ -96,13 +97,11 @@ public sealed class ReactionService : IReactionService
         {
             if (existingReaction.Type == reactionType)
             {
-                _reactionRepository.Remove(
-                    existingReaction);
+                _reactionRepository.Remove(existingReaction);
             }
             else
             {
-                existingReaction.ChangeType(
-                    reactionType);
+                existingReaction.ChangeType(reactionType);
             }
         }
         else
@@ -112,14 +111,11 @@ public sealed class ReactionService : IReactionService
                 userId,
                 reactionType);
 
-            await _reactionRepository.AddAsync(
-                reaction);
+            await _reactionRepository.AddAsync(reaction);
         }
 
         await _unitOfWork.CommitAsync();
 
-        return await GetReactionAsync(
-            newsId,
-            userId);
+        return await GetReactionAsync(newsId, userId);
     }
 }

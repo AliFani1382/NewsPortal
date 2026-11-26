@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Configuration;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
+using NewsPortal.Application.Common.Security;
 using NewsPortal.Application.DTOs.Auth;
 using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Domain.Constants;
 using NewsPortal.Domain.Entities;
-using System.Security.Cryptography;
 using UserEntity = NewsPortal.Domain.Entities.User;
 
 namespace NewsPortal.Application.Service.Auth;
@@ -46,7 +46,7 @@ public sealed class AuthService : IAuthService
     }
 
     public async Task<ApiResponse<AuthResponseDto>> RegisterAsync(
-      RegisterDto dto)
+        RegisterDto dto)
     {
         var usernameExists =
             await _userRepository.ExistsByUsernameAsync(dto.Username);
@@ -75,7 +75,7 @@ public sealed class AuthService : IAuthService
         {
             return ApiResponse<AuthResponseDto>.Failure(
                 ApiErrorCode.NotFound,
-                ".نقش کاربر پیدا نشد");
+                "نقش کاربر پیدا نشد.");
         }
 
         var passwordHash =
@@ -90,20 +90,22 @@ public sealed class AuthService : IAuthService
                 role.Id);
 
         await _userRepository.AddAsync(user);
-
         await _unitOfWork.CommitAsync();
 
-        var verificationToken =
-            Convert.ToBase64String(
-                RandomNumberGenerator.GetBytes(32));
+        // Reload user with Role navigation property.
+        user = await _userRepository.GetByIdAsync(user.Id)
+            ?? throw new InvalidOperationException(
+                "Registered user could not be reloaded.");
 
-        var expiresAt =
-            DateTime.UtcNow.AddHours(24);
+        // Keep the raw token for the verification email.
+        var verificationToken = TokenHasher.GenerateToken();
+        var expiresAt = DateTime.UtcNow.AddHours(24);
 
+        // Store only the hashed token in the database.
         var emailVerificationToken =
             new EmailVerificationToken(
                 user.Id,
-                verificationToken,
+                TokenHasher.Hash(verificationToken),
                 expiresAt);
 
         await _emailVerificationTokenRepository.AddAsync(
@@ -115,21 +117,21 @@ public sealed class AuthService : IAuthService
             user.Email,
             verificationToken);
 
-        var token =
-            _tokenService.GenerateToken(user);
+        var token = _tokenService.GenerateToken(user);
 
-        var refreshTokenValue = await IssueRefreshTokenAsync(user);
+        var refreshTokenValue =
+            await IssueRefreshTokenAsync(user);
+
         await _unitOfWork.CommitAsync();
 
-        var response =
-            new AuthResponseDto
-            {
-                UserId = user.Id,
-                Username = user.Username,
-                Token = token,
-                RefreshToken = refreshTokenValue,
-                IsEmailVerified = user.IsEmailVerified
-            };
+        var response = new AuthResponseDto
+        {
+            UserId = user.Id,
+            Username = user.Username,
+            Token = token,
+            RefreshToken = refreshTokenValue,
+            IsEmailVerified = user.IsEmailVerified
+        };
 
         return ApiResponse<AuthResponseDto>.Success(response);
     }
@@ -169,7 +171,9 @@ public sealed class AuthService : IAuthService
 
         var token = _tokenService.GenerateToken(user);
 
-        var refreshTokenValue = await IssueRefreshTokenAsync(user);
+        var refreshTokenValue =
+            await IssueRefreshTokenAsync(user);
+
         await _unitOfWork.CommitAsync();
 
         var response = new AuthResponseDto
@@ -186,13 +190,23 @@ public sealed class AuthService : IAuthService
 
     private async Task<string> IssueRefreshTokenAsync(UserEntity user)
     {
-        var days = _configuration.GetValue<int?>("Jwt:RefreshTokenExpiryInDays") ?? 7;
+        var days =
+    _configuration.GetValue<int?>(
+        "Jwt:RefreshTokenExpiryInDays") ?? 7;
 
-        var value = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        if (days <= 0)
+        {
+            throw new InvalidOperationException(
+                "Jwt:RefreshTokenExpiryInDays must be greater than zero.");
+        }
 
+        // Return the raw token to the client.
+        var value = TokenHasher.GenerateToken();
+
+        // Store only its hash in the database.
         var refreshToken = new RefreshToken(
             user.Id,
-            value,
+            TokenHasher.Hash(value),
             DateTime.UtcNow.AddDays(days));
 
         await _refreshTokenRepository.AddAsync(refreshToken);
@@ -203,8 +217,10 @@ public sealed class AuthService : IAuthService
     public async Task<ApiResponse<AuthResponseDto>> RefreshTokenAsync(
         RefreshTokenRequestDto dto)
     {
+        // Repository supports both hashed tokens and old raw tokens.
         var storedToken =
-            await _refreshTokenRepository.GetActiveTokenAsync(dto.RefreshToken);
+            await _refreshTokenRepository.GetActiveTokenAsync(
+                dto.RefreshToken);
 
         if (storedToken is null)
         {
@@ -213,7 +229,8 @@ public sealed class AuthService : IAuthService
                 "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.");
         }
 
-        var user = await _userRepository.GetByIdAsync(storedToken.UserId);
+        var user =
+            await _userRepository.GetByIdAsync(storedToken.UserId);
 
         if (user is null || !user.IsActive)
         {
@@ -225,24 +242,29 @@ public sealed class AuthService : IAuthService
         storedToken.Revoke();
 
         var newAccessToken = _tokenService.GenerateToken(user);
-        var newRefreshToken = await IssueRefreshTokenAsync(user);
+
+        var newRefreshToken =
+            await IssueRefreshTokenAsync(user);
 
         await _unitOfWork.CommitAsync();
 
-        return ApiResponse<AuthResponseDto>.Success(new AuthResponseDto
-        {
-            UserId = user.Id,
-            Username = user.Username,
-            Token = newAccessToken,
-            RefreshToken = newRefreshToken,
-            IsEmailVerified = user.IsEmailVerified
-        });
+        return ApiResponse<AuthResponseDto>.Success(
+            new AuthResponseDto
+            {
+                UserId = user.Id,
+                Username = user.Username,
+                Token = newAccessToken,
+                RefreshToken = newRefreshToken,
+                IsEmailVerified = user.IsEmailVerified
+            });
     }
 
-    public async Task<ApiResponse<bool>> LogoutAsync(RefreshTokenRequestDto dto)
+    public async Task<ApiResponse<bool>> LogoutAsync(
+        RefreshTokenRequestDto dto)
     {
         var storedToken =
-            await _refreshTokenRepository.GetActiveTokenAsync(dto.RefreshToken);
+            await _refreshTokenRepository.GetActiveTokenAsync(
+                dto.RefreshToken);
 
         if (storedToken is not null)
         {
@@ -250,6 +272,8 @@ public sealed class AuthService : IAuthService
             await _unitOfWork.CommitAsync();
         }
 
-        return ApiResponse<bool>.Success(true, "خروج با موفقیت انجام شد.");
+        return ApiResponse<bool>.Success(
+            true,
+            "خروج با موفقیت انجام شد.");
     }
 }
