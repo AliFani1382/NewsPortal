@@ -1,9 +1,12 @@
-﻿using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace NewsPortal.Application.Common.Helpers;
 
+/// <summary>
+/// The single slug implementation of the project (news, categories, cities).
+/// Keeps letters and digits of any script, normalizes Arabic variants of
+/// Persian letters, and joins words with a single dash.
+/// </summary>
 public static class SlugHelper
 {
     public static string GenerateSlug(string? text)
@@ -12,25 +15,22 @@ public static class SlugHelper
             return string.Empty;
 
         text = text.Trim().ToLowerInvariant();
-        text = RemoveDiacritics(text);
-        text = Regex.Replace(text, @"[^a-z0-9\u0600-\u06FF\s-]", "");
-        text = Regex.Replace(text, @"[\s_]+", "-");
-        text = Regex.Replace(text, @"-{2,}", "-");
+
+        text = NormalizePersianCharacters(text);
+
+        text = Regex.Replace(text, @"[^\p{L}\p{Nd}\s-]", string.Empty);
+        text = Regex.Replace(text, @"[\s-]+", "-");
 
         return text.Trim('-');
     }
 
-    private static string RemoveDiacritics(string text)
+    private static string NormalizePersianCharacters(string value)
     {
-        var normalized = text.Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder();
-
-        foreach (var c in normalized)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                sb.Append(c);
-        }
-
-        return sb.ToString().Normalize(NormalizationForm.FormC);
+        return value
+            .Replace('ي', 'ی')
+            .Replace('ى', 'ی')
+            .Replace('ك', 'ک')
+            .Replace('ۀ', 'ه')
+            .Replace('ة', 'ه');
     }
 }

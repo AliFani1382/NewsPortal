@@ -7,16 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <!-- Must stay on 11.x: FluentValidation.AspNetCore 11.3.1 (API project) is not compatible with FluentValidation 12 -->
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
   </ItemGroup>
 
   <ItemGroup>
 	  <ProjectReference Include="..\NewsPortal.Domain\NewsPortal.Domain.csproj" />
 	  <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Service\Email\" />
   </ItemGroup>
 
 </Project>

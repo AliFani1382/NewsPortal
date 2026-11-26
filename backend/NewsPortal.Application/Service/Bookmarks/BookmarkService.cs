@@ -1,9 +1,11 @@
-﻿using NewsPortal.Application.Common;
+using NewsPortal.Application.Common;
+using NewsPortal.Application.Common.Helpers;
 using NewsPortal.Application.Common.Interfaces;
 using NewsPortal.Application.DTOs.Bookmarks;
 using NewsPortal.Application.DTOs.News;
 using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
+using NewsPortal.Domain.Enums;
 
 namespace NewsPortal.Application.Service.Bookmarks;
 
@@ -29,21 +31,13 @@ public sealed class BookmarkService : IBookmarkService
         var bookmarks =
             await _bookmarkRepository.GetByUserIdAsync(userId);
 
+        // News that was unpublished after being bookmarked must not leak.
         var result =
             bookmarks
-                .Select(b => new NewsDto
-                {
-                    Id = b.News.Id,
-                    Title = b.News.Title,
-                    Slug = b.News.Slug,
-                    Content = b.News.Content,
-                    PublicationDate = b.News.PublicationDate,
-                    ImagePath = b.News.ImagePath,
-                    Status = b.News.Status.ToString(),
-                    CityId = b.News.CityId,
-                    CategoryId = b.News.CategoryId,
-                    WriterId = b.News.WriterId
-                })
+                .Where(b =>
+                    b.News is not null &&
+                    b.News.Status == NewsStatus.Published)
+                .Select(b => NewsSummaryMapper.Map(b.News))
                 .ToList();
 
         return ApiResponse<IReadOnlyList<NewsDto>>
@@ -57,7 +51,8 @@ public sealed class BookmarkService : IBookmarkService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null ||
+            news.Status != NewsStatus.Published)
         {
             return ApiResponse<bool>.Failure(
                 ApiErrorCode.NotFound,
@@ -121,7 +116,8 @@ public sealed class BookmarkService : IBookmarkService
         var news =
             await _newsRepository.GetByIdAsync(newsId);
 
-        if (news is null)
+        if (news is null ||
+            news.Status != NewsStatus.Published)
         {
             return ApiResponse<BookmarkStatusDto>.Failure(
                 ApiErrorCode.NotFound,

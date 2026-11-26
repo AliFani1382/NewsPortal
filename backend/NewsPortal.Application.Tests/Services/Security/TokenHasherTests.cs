@@ -1,4 +1,4 @@
-﻿using NewsPortal.Application.Common.Security;
+using NewsPortal.Application.Common.Security;
 
 namespace NewsPortal.Application.Tests.Services.Security;
 

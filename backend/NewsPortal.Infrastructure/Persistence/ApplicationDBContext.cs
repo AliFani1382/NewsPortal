@@ -1,4 +1,3 @@
-﻿
 using Microsoft.EntityFrameworkCore;
 using NewsPortal.Domain.Common;
 using NewsPortal.Domain.Entities;
@@ -7,8 +6,7 @@ namespace NewsPortal.Infrastructure.Persistence
 {
     public class ApplicationDBContext : DbContext
     {
-        public ApplicationDBContext(
-            DbContextOptions<ApplicationDBContext> options)
+        public ApplicationDBContext(DbContextOptions<ApplicationDBContext> options)
             : base(options)
         {
         }
@@ -24,12 +22,13 @@ namespace NewsPortal.Infrastructure.Persistence
         public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<PasswordResetToken> PasswordResetTokens
-            => Set<PasswordResetToken>();
+    => Set<PasswordResetToken>();
+
         public DbSet<EmailVerificationToken> EmailVerificationTokens
-            => Set<EmailVerificationToken>();
+    => Set<EmailVerificationToken>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<NewsletterSubscriber> NewsletterSubscribers
-            => Set<NewsletterSubscriber>();
+    => Set<NewsletterSubscriber>();
         public DbSet<Tag> Tags => Set<Tag>();
         public DbSet<NewsTag> NewsTags => Set<NewsTag>();
 
@@ -41,31 +40,40 @@ namespace NewsPortal.Infrastructure.Persistence
                 typeof(ApplicationDBContext).Assembly);
         }
 
-        public override async Task<int> SaveChangesAsync(
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            ApplyAuditInformation();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
             CancellationToken cancellationToken = default)
         {
             ApplyAuditInformation();
-
-            return await base.SaveChangesAsync(cancellationToken);
+            return base.SaveChangesAsync(
+                acceptAllChangesOnSuccess,
+                cancellationToken);
         }
 
+        /// <summary>
+        /// Entities such as News, Tag, User or NewsTag have no constructor that
+        /// sets CreatedDate, so they used to be stored as 0001-01-01.
+        /// UpdatedAt is also kept up to date for every modified entity.
+        /// </summary>
         private void ApplyAuditInformation()
         {
-            var entries = ChangeTracker
-                .Entries<BaseEntity>();
-
             var now = DateTime.UtcNow;
 
-            foreach (var entry in entries)
+            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
             {
-                if (entry.State == EntityState.Added)
+                if (entry.State == EntityState.Added &&
+                    entry.Entity.CreatedDate == default)
                 {
                     entry.Entity.CreatedDate = now;
-                    entry.Entity.UpdatedAt = null;
                 }
                 else if (entry.State == EntityState.Modified)
                 {
-                    entry.Property(x => x.CreatedDate).IsModified = false;
                     entry.Entity.UpdatedAt = now;
                 }
             }

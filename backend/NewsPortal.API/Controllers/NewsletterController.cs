@@ -1,6 +1,6 @@
-﻿
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NewsPortal.API.Extensions;
 using NewsPortal.Application.DTOs.Newsletter;
 using NewsPortal.Application.Interfaces;
@@ -21,6 +21,7 @@ public class NewsletterController : ControllerBase
     }
 
     [HttpPost("subscribe")]
+    [EnableRateLimiting("NewsletterSubscribeRateLimit")]
     public async Task<IActionResult> Subscribe(
         [FromBody] SubscribeNewsletterDto dto)
     {
@@ -31,6 +32,7 @@ public class NewsletterController : ControllerBase
     }
 
     [HttpPost("confirm")]
+    [EnableRateLimiting("NewsletterConfirmRateLimit")]
     public async Task<IActionResult> ConfirmSubscription(
         [FromBody] ConfirmNewsletterSubscriptionDto dto)
     {
@@ -41,6 +43,7 @@ public class NewsletterController : ControllerBase
     }
 
     [HttpPost("unsubscribe")]
+    [EnableRateLimiting("NewsletterUnsubscribeRateLimit")]
     public async Task<IActionResult> Unsubscribe(
         [FromBody] UnsubscribeNewsletterDto dto)
     {

@@ -1,42 +1,14 @@
-﻿using System.Text;
-using System.Text.RegularExpressions;
+using NewsPortal.Application.Common.Helpers;
 using NewsPortal.Application.Interfaces;
 
 namespace NewsPortal.Infrastructure.Services;
 
+/// <summary>
+/// Kept only because NewsService depends on ISlugService; the logic lives in
+/// SlugHelper so categories, cities and news produce identical slugs.
+/// </summary>
 public sealed class SlugService : ISlugService
 {
     public string Generate(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        value = value.Trim().ToLowerInvariant();
-
-        value = ReplacePersianCharacters(value);
-
-        value = Regex.Replace(
-            value,
-            @"[^\p{L}\p{Nd}\s-]",
-            string.Empty);
-
-        value = Regex.Replace(
-            value,
-            @"[\s_-]+",
-            "-");
-
-        value = value.Trim('-');
-
-        return value;
-    }
-
-    private static string ReplacePersianCharacters(string value)
-    {
-        return value
-            .Replace('ي', 'ی')
-            .Replace('ى', 'ی')
-            .Replace('ك', 'ک')
-            .Replace('ۀ', 'ه')
-            .Replace('ة', 'ه');
-    }
+        => SlugHelper.GenerateSlug(value);
 }

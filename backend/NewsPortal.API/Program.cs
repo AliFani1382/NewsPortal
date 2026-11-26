@@ -157,6 +157,9 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ICityService, CityService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ISlugService, SlugService>();
+
+// Deletes unreferenced images from wwwroot/uploads/news (see OrphanedUploadCleanupService)
+builder.Services.AddHostedService<OrphanedUploadCleanupService>();
 builder.Services.AddScoped<
     ICommentService,
     CommentService>();
@@ -434,9 +437,13 @@ using (var scope = app.Services.CreateScope())
         var context = scope.ServiceProvider
             .GetRequiredService<ApplicationDBContext>();
 
+        var passwordHasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
 
+        var configuration = scope.ServiceProvider
+            .GetRequiredService<IConfiguration>();
 
-        await DatabaseSeeder.SeedAsync(context);
+        await DatabaseSeeder.SeedAsync(context, passwordHasher, configuration);
     }
     catch (Exception ex)
     {

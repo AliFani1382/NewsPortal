@@ -1,4 +1,4 @@
-﻿using NewsPortal.Domain.Common;
+using NewsPortal.Domain.Common;
 
 namespace NewsPortal.Domain.Entities;
 
@@ -38,21 +38,24 @@ public class User : BaseEntity
         IsEmailVerified = false;
     }
 
-    public void UpdateProfile(string fullName, string email)
+    /// <summary>
+    /// Changing the e-mail address resets the verification state, so a
+    /// verification done for the old address never counts for the new one.
+    /// </summary>
+    public void UpdateProfile(
+        string fullName,
+        string email)
     {
-        var emailChanged = !string.Equals(
-            Email,
-            email,
-            StringComparison.OrdinalIgnoreCase);
-
         FullName = fullName;
-        Email = email;
 
-        if (emailChanged)
+        if (!string.Equals(Email, email, StringComparison.OrdinalIgnoreCase))
         {
             IsEmailVerified = false;
         }
+
+        Email = email;
     }
+
     public void VerifyEmail()
     {
         IsEmailVerified = true;
@@ -68,5 +71,15 @@ public class User : BaseEntity
         int roleId)
     {
         RoleId = roleId;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+    }
+
+    public void Deactivate()
+    {
+        IsActive = false;
     }
 }

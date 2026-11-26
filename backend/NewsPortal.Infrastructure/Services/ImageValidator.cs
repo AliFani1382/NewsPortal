@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Interfaces;
+using SixLabors.ImageSharp;
 
 namespace NewsPortal.Infrastructure.Services;
 
@@ -23,32 +24,50 @@ public sealed class ImageValidator : IImageValidator
             "image/webp"
         };
 
-    public Task<bool> IsValidAsync(IFormFile file)
+    public async Task<bool> IsValidAsync(IFormFile file)
     {
         if (file is null)
-            return Task.FromResult(false);
+            return false;
 
         if (file.Length <= 0)
-            return Task.FromResult(false);
+            return false;
 
         if (file.Length > FileUploadLimits.MaxImageSize)
-            return Task.FromResult(false);
+            return false;
 
         var extension =
             Path.GetExtension(file.FileName);
 
         if (string.IsNullOrWhiteSpace(extension))
-            return Task.FromResult(false);
+            return false;
 
         if (!AllowedExtensions.Contains(extension))
-            return Task.FromResult(false);
+            return false;
 
         if (string.IsNullOrWhiteSpace(file.ContentType))
-            return Task.FromResult(false);
+            return false;
 
         if (!AllowedContentTypes.Contains(file.ContentType))
-            return Task.FromResult(false);
+            return false;
 
-        return Task.FromResult(true);
+        // The content must really be a decodable image of a sane size.
+        // Identify only reads the header, so this is cheap and also guards
+        // against decompression bombs (huge pixel counts in a tiny file).
+        try
+        {
+            await using var stream = file.OpenReadStream();
+
+            var info = await Image.IdentifyAsync(stream);
+
+            if (info.Width <= 0 || info.Height <= 0)
+                return false;
+
+            return (long)info.Width * info.Height
+                <= FileUploadLimits.MaxImagePixels;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 }

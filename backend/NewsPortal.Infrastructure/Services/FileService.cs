@@ -1,7 +1,13 @@
-﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Interfaces;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.Processing;
 
 namespace NewsPortal.Infrastructure.Services;
 
@@ -88,6 +94,11 @@ public class FileService : IFileService
                 nameof(file));
         }
 
+        // The image is decoded and encoded again: EXIF/GPS/ICC/XMP metadata is
+        // dropped, the EXIF rotation is applied, oversized images are scaled
+        // down and anything that is not a real image is rejected.
+        var sanitizedBytes = await SanitizeImageAsync(file, extension);
+
         var uploadsRoot = Path.Combine(
             webRoot,
             FileUploadLimits.UploadsRootFolder,
@@ -101,13 +112,14 @@ public class FileService : IFileService
             uploadsRoot,
             fileName);
 
-        await using var stream = new FileStream(
+        await using (var stream = new FileStream(
             filePath,
             FileMode.CreateNew,
             FileAccess.Write,
-            FileShare.None);
-
-        await file.CopyToAsync(stream);
+            FileShare.None))
+        {
+            await stream.WriteAsync(sanitizedBytes);
+        }
 
         return Path.Combine(
             FileUploadLimits.UploadsRootFolder,
@@ -159,6 +171,76 @@ public class FileService : IFileService
                 File.Delete(fullFilePath);
             }
         });
+    }
+
+    private static async Task<byte[]> SanitizeImageAsync(
+        IFormFile file,
+        string extension)
+    {
+        try
+        {
+            await using var input = file.OpenReadStream();
+
+            using var image = await Image.LoadAsync(input);
+
+            if ((long)image.Width * image.Height
+                > FileUploadLimits.MaxImagePixels)
+            {
+                throw new ArgumentException(
+                    "ابعاد تصویر بیش از حد بزرگ است.",
+                    nameof(file));
+            }
+
+            image.Mutate(context =>
+            {
+                context.AutoOrient();
+
+                if (Math.Max(image.Width, image.Height)
+                    > FileUploadLimits.MaxImageDimension)
+                {
+                    context.Resize(new ResizeOptions
+                    {
+                        Size = new Size(
+                            FileUploadLimits.MaxImageDimension,
+                            FileUploadLimits.MaxImageDimension),
+                        Mode = ResizeMode.Max
+                    });
+                }
+            });
+
+            image.Metadata.ExifProfile = null;
+            image.Metadata.IccProfile = null;
+            image.Metadata.IptcProfile = null;
+            image.Metadata.XmpProfile = null;
+
+            using var output = new MemoryStream();
+
+            await image.SaveAsync(output, CreateEncoder(extension));
+
+            return output.ToArray();
+        }
+        catch (ArgumentException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            throw new ArgumentException(
+                "محتوای فایل تصویر معتبر نیست.",
+                nameof(file));
+        }
+    }
+
+    private static IImageEncoder CreateEncoder(string extension)
+    {
+        return extension switch
+        {
+            ".jpg" or ".jpeg" => new JpegEncoder { Quality = 85 },
+            ".png" => new PngEncoder(),
+            ".webp" => new WebpEncoder { Quality = 85 },
+            _ => throw new ArgumentException(
+                FileUploadLimits.AllowedImageExtensionsMessage)
+        };
     }
 
     private static bool IsAllowedImage(

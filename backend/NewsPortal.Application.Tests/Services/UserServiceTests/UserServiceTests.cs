@@ -1,5 +1,6 @@
 ﻿
 using Moq;
+using Microsoft.Extensions.Logging;
 using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
 using NewsPortal.Application.DTOs.EmailVerification;
@@ -20,18 +21,23 @@ public class UserServiceTests
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
     private readonly Mock<IEmailVerificationService> _emailVerificationService = new();
     private readonly Mock<IRefreshTokenRepository> _refreshTokenRepository = new();
+    private readonly Mock<IEmailVerificationTokenRepository> _emailVerificationTokenRepository = new();
+    private readonly Mock<IEmailService> _emailService = new();
+    private readonly Mock<ILogger<UserService>> _logger = new();
 
     private readonly UserService _sut;
 
     public UserServiceTests()
     {
         _sut = new UserService(
-        _userRepository.Object,
-        _roleRepository.Object,
-        _unitOfWork.Object,
-        _passwordHasher.Object,
-        _emailVerificationService.Object,
-        _refreshTokenRepository.Object);
+            _userRepository.Object,
+            _roleRepository.Object,
+            _unitOfWork.Object,
+            _passwordHasher.Object,
+            _refreshTokenRepository.Object,
+            _emailVerificationTokenRepository.Object,
+            _emailService.Object,
+            _logger.Object);
     }
 
     private static UserEntity CreateUser()
@@ -62,11 +68,9 @@ public class UserServiceTests
             .Setup(r => r.ExistsByEmailAsync("new@example.com", 1))
             .ReturnsAsync(false);
 
-        _emailVerificationService
-            .Setup(s => s.ResendVerificationAsync(
-                It.Is<ResendVerificationDto>(
-                    dto => dto.Email == "new@example.com")))
-            .ReturnsAsync(ApiResponse<bool>.Success(true));
+        _emailVerificationTokenRepository
+            .Setup(r => r.GetValidTokensByUserIdAsync(user.Id))
+            .ReturnsAsync(Array.Empty<EmailVerificationToken>());
 
         var dto = new UpdateProfileDto
         {
@@ -91,10 +95,10 @@ public class UserServiceTests
             u => u.CommitAsync(),
             Times.Once);
 
-        _emailVerificationService.Verify(
-            s => s.ResendVerificationAsync(
-                It.Is<ResendVerificationDto>(
-                    verification => verification.Email == "new@example.com")),
+        _emailService.Verify(
+            s => s.SendEmailVerificationEmailAsync(
+                "new@example.com",
+                It.IsAny<string>()),
             Times.Once);
     }
 

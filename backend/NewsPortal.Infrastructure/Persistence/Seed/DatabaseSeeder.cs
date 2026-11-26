@@ -1,17 +1,28 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using NewsPortal.Application.Interfaces;
+using NewsPortal.Domain.Constants;
 using NewsPortal.Domain.Entities;
 
 namespace NewsPortal.Infrastructure.Persistence.Seed;
 
 public static class DatabaseSeeder
 {
-    public static async Task SeedAsync(ApplicationDBContext context)
+    public static async Task SeedAsync(
+        ApplicationDBContext context,
+        IPasswordHasher passwordHasher,
+        IConfiguration configuration)
     {
         await SeedRolesAsync(context);
         await SeedCategoriesAsync(context);
         await SeedCitiesAsync(context);
 
         await context.SaveChangesAsync();
+
+        await SeedFirstAdminAsync(
+            context,
+            passwordHasher,
+            configuration);
     }
 
     private static async Task SeedRolesAsync(ApplicationDBContext context)
@@ -20,11 +31,11 @@ public static class DatabaseSeeder
         {
             new Role
             {
-                Name = "User"
+                Name = RoleNames.User
             },
             new Role
             {
-                Name = "Admin"
+                Name = RoleNames.Admin
             }
         };
 
@@ -38,6 +49,78 @@ public static class DatabaseSeeder
                 await context.Roles.AddAsync(role);
             }
         }
+    }
+
+    /// <summary>
+    /// Creates the first administrator from configuration
+    /// (Seed:Admin:Username / Email / Password / FullName) — only when the
+    /// values are present and no administrator exists yet.
+    /// </summary>
+    private static async Task SeedFirstAdminAsync(
+        ApplicationDBContext context,
+        IPasswordHasher passwordHasher,
+        IConfiguration configuration)
+    {
+        var username = configuration["Seed:Admin:Username"]?.Trim();
+        var email = configuration["Seed:Admin:Email"]?.Trim();
+        var password = configuration["Seed:Admin:Password"];
+        var fullName = configuration["Seed:Admin:FullName"]?.Trim();
+
+        if (string.IsNullOrWhiteSpace(username) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
+        {
+            return;
+        }
+
+        var adminRole = await context.Roles
+            .FirstOrDefaultAsync(r => r.Name == RoleNames.Admin);
+
+        if (adminRole is null)
+        {
+            return;
+        }
+
+        var adminExists = await context.Users
+            .AnyAsync(u => u.RoleId == adminRole.Id);
+
+        if (adminExists)
+        {
+            return;
+        }
+
+        if (password.Length < 8)
+        {
+            throw new InvalidOperationException(
+                "Seed:Admin:Password must be at least 8 characters.");
+        }
+
+        var existingUser = await context.Users
+            .FirstOrDefaultAsync(u =>
+                u.Username == username ||
+                u.Email == email);
+
+        if (existingUser is not null)
+        {
+            // An existing account with these credentials becomes the admin.
+            existingUser.ChangeRole(adminRole.Id);
+            existingUser.VerifyEmail();
+        }
+        else
+        {
+            var admin = new User(
+                username,
+                email,
+                passwordHasher.Hash(password),
+                string.IsNullOrWhiteSpace(fullName) ? username : fullName,
+                adminRole.Id);
+
+            admin.VerifyEmail();
+
+            await context.Users.AddAsync(admin);
+        }
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task SeedCategoriesAsync(ApplicationDBContext context)

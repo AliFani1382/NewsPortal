@@ -1,9 +1,14 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using NewsPortal.Application.Repositories;
+using NewsPortal.Domain.Constants;
 using System.Security.Claims;
 
 namespace NewsPortal.API.Authorization;
 
+/// <summary>
+/// Checks the database (not the token) so that verifying the email takes
+/// effect immediately, without waiting for a new access token.
+/// </summary>
 public sealed class VerifiedEmailHandler
     : AuthorizationHandler<VerifiedEmailRequirement>
 {
@@ -18,8 +23,8 @@ public sealed class VerifiedEmailHandler
         AuthorizationHandlerContext context,
         VerifiedEmailRequirement requirement)
     {
-        var userIdClaim = context.User
-            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userIdClaim =
+            context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
         if (!int.TryParse(userIdClaim, out var userId))
         {
@@ -28,9 +33,16 @@ public sealed class VerifiedEmailHandler
 
         var user = await _userRepository.GetByIdAsync(userId);
 
-        if (user is not null &&
-            user.IsActive &&
-            user.IsEmailVerified)
+        if (user is null || !user.IsActive)
+        {
+            return;
+        }
+
+        if (user.IsEmailVerified ||
+            string.Equals(
+                user.Role?.Name,
+                RoleNames.Admin,
+                StringComparison.Ordinal))
         {
             context.Succeed(requirement);
         }

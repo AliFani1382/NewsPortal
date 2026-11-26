@@ -1,38 +1,44 @@
-﻿using NewsPortal.Application.Common;
+using Microsoft.Extensions.Logging;
+using NewsPortal.Application.Common;
 using NewsPortal.Application.Common.Interfaces;
 using NewsPortal.Application.Common.Security;
 using NewsPortal.Application.DTOs.EmailVerification;
 using NewsPortal.Application.Interfaces;
 using NewsPortal.Application.Repositories;
-using NewsPortal.Domain.Entities;
-
 
 namespace NewsPortal.Application.Service.EmailVerification;
 
 public sealed class EmailVerificationService : IEmailVerificationService
 {
+    private const string GenericResendMessage =
+        "اگر ایمیل ثبت شده باشد، لینک تأیید ارسال خواهد شد.";
+
     private readonly IUserRepository _userRepository;
     private readonly IEmailVerificationTokenRepository _tokenRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IEmailService _emailService;
+    private readonly ILogger<EmailVerificationService> _logger;
 
     public EmailVerificationService(
         IUserRepository userRepository,
         IEmailVerificationTokenRepository tokenRepository,
         IUnitOfWork unitOfWork,
-        IEmailService emailService)
+        IEmailService emailService,
+        ILogger<EmailVerificationService> logger)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _unitOfWork = unitOfWork;
         _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<ApiResponse<VerifyEmailResponseDto>> VerifyEmailAsync(
         VerifyEmailDto dto)
     {
         var verificationToken =
-            await _tokenRepository.GetValidTokenAsync(dto.Token);
+            await _tokenRepository.GetValidTokenAsync(
+                TokenHasher.Hash(dto.Token));
 
         if (verificationToken is null)
         {
@@ -66,7 +72,6 @@ public sealed class EmailVerificationService : IEmailVerificationService
             "ایمیل با موفقیت تأیید شد.");
     }
 
-
     public async Task<ApiResponse<bool>> ResendVerificationAsync(
         ResendVerificationDto dto)
     {
@@ -77,41 +82,46 @@ public sealed class EmailVerificationService : IEmailVerificationService
         {
             return ApiResponse<bool>.Success(
                 true,
-                "اگر ایمیل ثبت شده باشد، لینک تأیید ارسال خواهد شد.");
+                GenericResendMessage);
         }
 
         var activeTokens =
             await _tokenRepository.GetValidTokensByUserIdAsync(user.Id);
 
-        // Generate a new verification token.
-        var verificationToken = TokenHasher.GenerateToken();
-        var expiresAt = DateTime.UtcNow.AddHours(24);
-
-        // Store only the hash in the database.
-        var newToken = new EmailVerificationToken(
-            user.Id,
-            TokenHasher.Hash(verificationToken),
-            expiresAt);
-
-        await _tokenRepository.AddAsync(newToken);
-        await _unitOfWork.CommitAsync();
-
-        // Send the new verification email before invalidating old tokens.
-        await _emailService.SendEmailVerificationEmailAsync(
-            user.Email,
-            verificationToken);
-
-        // Invalidate previous tokens only after successful email delivery.
-        foreach (var activeToken in activeTokens)
+        foreach (var token in activeTokens)
         {
-            activeToken.MarkAsUsed();
+            token.MarkAsUsed();
         }
 
+        var rawToken = TokenHasher.GenerateToken();
+
+        var newToken =
+            new Domain.Entities.EmailVerificationToken(
+                user.Id,
+                TokenHasher.Hash(rawToken),
+                DateTime.UtcNow.AddHours(24));
+
+        await _tokenRepository.AddAsync(newToken);
+
         await _unitOfWork.CommitAsync();
+
+        try
+        {
+            await _emailService.SendEmailVerificationEmailAsync(
+                user.Email,
+                rawToken);
+        }
+        catch (Exception ex)
+        {
+            // Same response either way, so the endpoint cannot be used to
+            // find out which addresses are registered.
+            _logger.LogError(
+                ex,
+                "Failed to send the verification e-mail.");
+        }
 
         return ApiResponse<bool>.Success(
             true,
-            "اگر ایمیل ثبت شده باشد، لینک تأیید ارسال خواهد شد.");
+            GenericResendMessage);
     }
-
 }

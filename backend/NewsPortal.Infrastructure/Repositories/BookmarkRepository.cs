@@ -1,4 +1,3 @@
-﻿
 using Microsoft.EntityFrameworkCore;
 using NewsPortal.Application.Repositories;
 using NewsPortal.Domain.Entities;
@@ -28,6 +27,8 @@ public sealed class BookmarkRepository
     public async Task<IReadOnlyList<Bookmark>> GetByUserIdAsync(
         int userId)
     {
+        // The related data is loaded so the bookmarks page can show the same
+        // cards (image, category, city, tags) as the news lists.
         return await dbSet
             .AsNoTracking()
             .AsSplitQuery()

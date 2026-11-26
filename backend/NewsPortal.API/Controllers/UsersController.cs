@@ -4,6 +4,7 @@ using NewsPortal.API.Extensions;
 using NewsPortal.Application.DTOs.User;
 using NewsPortal.Application.Service.User;
 using NewsPortal.Domain.Constants;
+using System.Security.Claims;
 
 namespace NewsPortal.API.Controllers;
 
@@ -31,7 +32,41 @@ public class UsersController : ControllerBase
         int id,
         [FromBody] ChangeUserRoleDto dto)
     {
-        var response = await _userService.ChangeRoleAsync(id, dto);
+        if (!TryGetActingUserId(out var actingUserId))
+        {
+            return Unauthorized();
+        }
+
+        var response = await _userService.ChangeRoleAsync(
+            id,
+            dto,
+            actingUserId);
+
         return response.ToHttpResult();
+    }
+
+    [HttpPut("{id:int}/active")]
+    public async Task<IActionResult> SetActive(
+        int id,
+        [FromBody] SetUserActiveDto dto)
+    {
+        if (!TryGetActingUserId(out var actingUserId))
+        {
+            return Unauthorized();
+        }
+
+        var response = await _userService.SetActiveStatusAsync(
+            id,
+            dto.IsActive,
+            actingUserId);
+
+        return response.ToHttpResult();
+    }
+
+    private bool TryGetActingUserId(out int userId)
+    {
+        var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        return int.TryParse(claim, out userId);
     }
 }
