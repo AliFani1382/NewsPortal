@@ -7,11 +7,20 @@ export const AuthContext = createContext(null);
 
 const USER_KEY = "np_user";
 
+function readStoredUser(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    // A corrupted value must never break the whole application.
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  });
+  const [user, setUser] = useState(() =>
+    readStoredUser(localStorage.getItem(USER_KEY)),
+  );
   const [isAuthLoading, setIsAuthLoading] = useState(true);
 
   const persistUser = useCallback((profile) => {
@@ -44,8 +53,12 @@ export function AuthProvider({ children }) {
       } else {
         clearSession();
       }
-    } catch {
-      clearSession();
+    } catch (err) {
+      // Only a rejected session ends the login. A network problem or a 5xx
+      // keeps the cached user; the next load tries again.
+      if (err?.response?.status === 401) {
+        clearSession();
+      }
     } finally {
       setIsAuthLoading(false);
     }
@@ -58,9 +71,18 @@ export function AuthProvider({ children }) {
       clearSession();
     };
 
+    // Keeps all tabs in sync (login/logout/profile changes in another tab).
+    const handleStorage = (event) => {
+      if (event.key === null || event.key === USER_KEY) {
+        setUser(readStoredUser(event.newValue));
+      }
+    };
+
     window.addEventListener("np-auth-expired", handleAuthExpired);
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("np-auth-expired", handleAuthExpired);
+      window.removeEventListener("storage", handleStorage);
     };
   }, [clearSession, refreshProfile]);
 
@@ -105,8 +127,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
     if (refreshToken) {
-      authApi.logout(refreshToken).catch(() => {
-      });
+      authApi.logout(refreshToken).catch(() => {});
     }
     clearSession();
   }, [clearSession]);

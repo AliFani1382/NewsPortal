@@ -71,6 +71,8 @@ export default function NewsDetail() {
   const imageUrl = getNewsCoverImage(news);
   const galleryImages = getNewsGalleryImages(news);
   const statusNotice = getNewsStatusNotice(news.status);
+  // Comments, reactions and bookmarks only exist for published news (the API answers 404 otherwise).
+  const isPublished = news.status === "Published";
 
   return (
     <article className="news-detail">
@@ -115,7 +117,7 @@ export default function NewsDetail() {
 
       <div className="news-detail__actions">
         <ShareButton title={news.title} />
-        <BookmarkButton newsId={news.id} />
+        {isPublished && <BookmarkButton newsId={news.id} />}
       </div>
 
       {imageUrl && (
@@ -138,16 +140,19 @@ export default function NewsDetail() {
       )}
 
       <div className="news-detail__content">
-        {news.content.split("\n").map((paragraph, index) => (
-          <p key={index}>{paragraph}</p>
-        ))}
+        {news.content
+          .split("\n")
+          .filter((paragraph) => paragraph.trim() !== "")
+          .map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
       </div>
 
-      <ReactionButtons newsId={news.id} />
+      {isPublished && <ReactionButtons newsId={news.id} />}
 
       <RelatedNews newsId={news.id} />
 
-      <CommentsSection newsId={news.id} />
+      {isPublished && <CommentsSection newsId={news.id} />}
 
       {lightboxImage && (
         <div

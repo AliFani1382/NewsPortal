@@ -6,8 +6,16 @@ export function subscribeToNewsletter(email) {
     .then((res) => res.data);
 }
 
-export function unsubscribeFromNewsletter(email) {
+// Double opt-in: the token comes from the link in the confirmation e-mail.
+export function confirmNewsletter(token) {
   return apiClient
-    .post("/newsletter/unsubscribe", { email })
+    .post("/newsletter/confirm", { token })
+    .then((res) => res.data);
+}
+
+// The token comes from the unsubscribe link of a newsletter e-mail.
+export function unsubscribeFromNewsletter(token) {
+  return apiClient
+    .post("/newsletter/unsubscribe", { token })
     .then((res) => res.data);
 }

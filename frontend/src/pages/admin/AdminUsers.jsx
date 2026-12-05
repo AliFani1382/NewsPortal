@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { extractErrorMessage } from "../../api/client";
-import { changeUserRole, getAllUsers } from "../../api/usersApi";
+import { changeUserRole, getAllUsers, setUserActive } from "../../api/usersApi";
 import { useAuth } from "../../hooks/useAuth";
 
 const ROLES = ["User", "Admin"];
@@ -60,6 +60,29 @@ export default function AdminUsers() {
     }
   };
 
+  const toggleActive = async (item) => {
+    const nextState = !item.isActive;
+    const question = nextState
+      ? "این حساب کاربری فعال شود؟"
+      : "این حساب کاربری غیرفعال شود؟ کاربر دیگر نمی‌تواند وارد شود.";
+    if (!window.confirm(question)) return;
+
+    setSavingId(item.id);
+    setError(null);
+
+    try {
+      const response = await setUserActive(item.id, nextState);
+      if (!response.isSuccess) {
+        throw new Error(response.message || "تغییر وضعیت ناموفق بود.");
+      }
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : extractErrorMessage(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   if (isLoading) return <p className="state-message">در حال بارگذاری کاربران...</p>;
 
   return (
@@ -67,7 +90,7 @@ export default function AdminUsers() {
       <div className="admin-page-header">
         <div>
           <h1>مدیریت کاربران</h1>
-          <p>نقش کاربران را مشاهده و مدیریت کنید.</p>
+          <p>نقش و وضعیت حساب کاربران را مشاهده و مدیریت کنید.</p>
         </div>
       </div>
 
@@ -121,8 +144,20 @@ export default function AdminUsers() {
                     >
                       {savingId === item.id ? "در حال ذخیره..." : "ذخیره نقش"}
                     </button>
+                    <button
+                      type="button"
+                      className={
+                        item.isActive
+                          ? "admin-button admin-button--danger"
+                          : "admin-button"
+                      }
+                      disabled={isCurrentUser || savingId === item.id}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                    </button>
                     {isCurrentUser && (
-                      <small className="admin-muted"> نقش حساب فعلی</small>
+                      <small className="admin-muted"> حساب فعلی</small>
                     )}
                   </td>
                 </tr>

@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 import { getAllCategories } from "../api/categoryApi";
 import { getAllCities } from "../api/cityApi";
 import { getAllTags } from "../api/tagsApi";
 import { extractErrorMessage } from "../api/client";
 import { createNews } from "../api/newsApi";
+import {
+  MAX_CONTENT_LENGTH,
+  MAX_TITLE_LENGTH,
+  validateImageFiles,
+  validateNewsText,
+} from "../utils/newsValidation";
 
 export default function NewsSubmit() {
+  const { user } = useAuth();
+  const needsEmailVerification =
+    user && !user.isEmailVerified && user.role !== "Admin";
 
   const [form, setForm] = useState({
     title: "",
@@ -81,12 +91,25 @@ export default function NewsSubmit() {
   };
 
   const validate = () => {
-    if (!form.title.trim()) return "عنوان خبر الزامی است.";
-    if (form.title.trim().length > 300)
-      return "عنوان خبر نباید بیشتر از ۳۰۰ کاراکتر باشد.";
-    if (!form.content.trim()) return "متن خبر الزامی است.";
+    const textError = validateNewsText(form);
+    if (textError) return textError;
     if (!form.categoryId) return "انتخاب دسته‌بندی الزامی است.";
-    return null;
+    return validateImageFiles(imageFiles);
+  };
+
+  const handleImagesChange = (event) => {
+    const files = Array.from(event.target.files || []);
+    const imageError = validateImageFiles(files);
+
+    if (imageError) {
+      setFormError(imageError);
+      setImageFiles([]);
+      event.target.value = "";
+      return;
+    }
+
+    setFormError(null);
+    setImageFiles(files);
   };
 
   const handleSubmit = async (event) => {
@@ -183,6 +206,13 @@ export default function NewsSubmit() {
         </div>
       </div>
 
+      {needsEmailVerification && (
+        <p className="state-message state-message--info">
+          برای ثبت خبر ابتدا باید ایمیل خود را تأیید کنید.{" "}
+          <Link to="/account">صفحهٔ حساب کاربری</Link>
+        </p>
+      )}
+
       {formError && (
         <p className="state-message state-message--error">{formError}</p>
       )}
@@ -195,7 +225,7 @@ export default function NewsSubmit() {
             value={form.title}
             onChange={handleChange}
             required
-            maxLength={300}
+            maxLength={MAX_TITLE_LENGTH}
             disabled={isSubmitting}
           />
         </label>
@@ -208,6 +238,7 @@ export default function NewsSubmit() {
             onChange={handleChange}
             required
             rows={12}
+            maxLength={MAX_CONTENT_LENGTH}
             disabled={isSubmitting}
           />
         </label>
@@ -269,14 +300,12 @@ export default function NewsSubmit() {
         )}
 
         <label>
-          تصاویر (می‌توانید چند تصویر انتخاب کنید)
+          تصاویر (حداکثر ۱۰ تصویر، هرکدام تا ۲ مگابایت؛ jpg، png یا webp)
           <input
             type="file"
             multiple
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            onChange={(event) =>
-              setImageFiles(Array.from(event.target.files || []))
-            }
+            onChange={handleImagesChange}
             disabled={isSubmitting}
           />
         </label>
@@ -290,7 +319,11 @@ export default function NewsSubmit() {
         )}
 
         <div className="admin-form__actions">
-          <button type="submit" className="admin-button" disabled={isSubmitting}>
+          <button
+            type="submit"
+            className="admin-button"
+            disabled={isSubmitting || needsEmailVerification}
+          >
             {isSubmitting ? "در حال ارسال..." : "ارسال خبر برای بررسی"}
           </button>
           <Link to="/">انصراف</Link>

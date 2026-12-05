@@ -70,6 +70,7 @@ dotnet user-secrets set "Seed:Admin:Password" "<strong-password>"
 - An admin cannot change their own role (so the last admin can never be demoted).
 - Login runs a BCrypt verification even for unknown users and only reveals an inactive account after a correct password.
 - Uploads: jpg/png/webp, 2 MB per file, max 10 images per news, request size limited, magic-byte check, images are **re-encoded** (EXIF/GPS/XMP removed, EXIF rotation applied, max 4096 px), files are deleted if the database write fails.
+- Individual news images can be deleted without deleting the other images belonging to the same news item. The image must belong to the specified news item, and the operation is restricted to an authorized admin or the news author.
 - Newsletter: double opt-in, hashed tokens, a 5-minute per-email throttle, identical responses for known/unknown emails.
 
 ### Rate limits (per client IP)
@@ -94,7 +95,7 @@ All responses use `ApiResponse<T>`: `{ isSuccess, data, message, errors, errorCo
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password` |
-| News | `GET /api/news` (`pageNumber`, `pageSize`, `categoryId`, `cityId`, `search` max 100 chars, `status` admin only), `GET /api/news/mine`, `GET /api/news/{id}`, `GET /api/news/by-slug/{slug}`, `GET /api/news/popular|featured`, `GET /api/news/{id}/related`, `POST /api/news/{id}/view`, `POST/PUT /api/news` (verified email), `DELETE /api/news/{id}`, `PUT /api/news/{id}/status` (admin), `PUT /api/news/{id}/featured` (admin) |
+| News | `GET /api/news` (`pageNumber`, `pageSize`, `categoryId`, `cityId`, `search` max 100 chars, `status` admin only), `GET /api/news/mine`, `GET /api/news/{id}`, `GET /api/news/by-slug/{slug}`, `GET /api/news/popular|featured`, `GET /api/news/{id}/related`, `POST /api/news/{id}/view`, `POST/PUT /api/news` (verified email), `DELETE /api/news/{id}`, `DELETE /api/news/{id}/images/{imageId}` (admin or news author), `PUT /api/news/{id}/status` (admin), `PUT /api/news/{id}/featured` (admin) |
 | Lookups | `/api/categories`, `/api/cities`, `/api/tags` (write = admin) |
 | Comments | `GET/POST /api/news/{id}/comments`, `GET /api/comments/pending`, `PUT /api/comments/{id}/approve|reject`, `DELETE /api/comments/{id}` |
 | Reactions / bookmarks | `GET/PUT /api/news/{id}/reaction`, `GET /api/bookmarks`, `GET/POST/DELETE /api/news/{id}/bookmark` |

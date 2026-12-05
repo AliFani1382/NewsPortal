@@ -79,6 +79,9 @@ export default function AdminComments() {
                 {new Date(comment.createdAt).toLocaleDateString("fa-IR")}
               </time>
             </div>
+            {comment.newsTitle && (
+              <small className="admin-muted">خبر: {comment.newsTitle}</small>
+            )}
             <p>{comment.content}</p>
             <div className="admin-actions">
               <button

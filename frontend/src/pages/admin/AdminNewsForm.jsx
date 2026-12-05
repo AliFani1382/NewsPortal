@@ -6,6 +6,12 @@ import { getAllTags } from "../../api/tagsApi";
 import { extractErrorMessage } from "../../api/client";
 import { createNews, getNewsById, updateNews } from "../../api/newsApi";
 import { getNewsCoverImage, getNewsGalleryImages } from "../../api/imageUrl";
+import {
+  MAX_CONTENT_LENGTH,
+  MAX_TITLE_LENGTH,
+  validateImageFiles,
+  validateNewsText,
+} from "../../utils/newsValidation";
 
 export default function AdminNewsForm() {
   const { id } = useParams();
@@ -110,12 +116,32 @@ export default function AdminNewsForm() {
     );
   };
 
+  const handleImagesChange = (event) => {
+    const files = Array.from(event.target.files || []);
+    const imageError = validateImageFiles(files);
+
+    if (imageError) {
+      setError(imageError);
+      setImageFiles([]);
+      event.target.value = "";
+      return;
+    }
+
+    setError(null);
+    setImageFiles(files);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError(null);
 
-    if (!form.title.trim() || !form.content.trim() || !form.categoryId) {
-      setError("عنوان، متن و دسته‌بندی خبر الزامی هستند.");
+    const validationError =
+      validateNewsText(form) ||
+      (!form.categoryId ? "انتخاب دسته‌بندی الزامی است." : null) ||
+      validateImageFiles(imageFiles);
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -171,7 +197,7 @@ export default function AdminNewsForm() {
             value={form.title}
             onChange={handleChange}
             required
-            maxLength={300}
+            maxLength={MAX_TITLE_LENGTH}
           />
         </label>
 
@@ -183,6 +209,7 @@ export default function AdminNewsForm() {
             onChange={handleChange}
             required
             rows={12}
+            maxLength={MAX_CONTENT_LENGTH}
           />
         </label>
 
@@ -236,16 +263,22 @@ export default function AdminNewsForm() {
         )}
 
         <label>
-          تصاویر (می‌توانید چند تصویر انتخاب کنید)
+          تصاویر (حداکثر ۱۰ تصویر، هرکدام تا ۲ مگابایت؛ jpg، png یا webp)
           <input
             type="file"
             multiple
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            onChange={(event) =>
-              setImageFiles(Array.from(event.target.files || []))
-            }
+            onChange={handleImagesChange}
           />
         </label>
+
+        {isEdit && (
+          <p className="state-message state-message--info">
+            اگر تصویر جدید انتخاب کنید، همهٔ تصاویر فعلی این خبر با تصاویر
+            جدید جایگزین می‌شوند. برای نگه داشتن تصاویر فعلی، تصویری انتخاب
+            نکنید.
+          </p>
+        )}
 
         {previewUrls.length > 0 && (
           <div className="admin-image-preview admin-image-preview--multi">

@@ -17,6 +17,10 @@ export default function CommentsSection({ newsId }) {
   const [formSuccess, setFormSuccess] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
+  // The API only accepts comments from verified e-mail addresses (admins are exempt).
+  const canComment =
+    isAuthenticated && (user?.isEmailVerified || user?.role === "Admin");
+
   const loadComments = useCallback(() => {
     setIsLoading(true);
     setLoadError(null);
@@ -124,7 +128,14 @@ export default function CommentsSection({ newsId }) {
           </div>
         ))}
 
-      {isAuthenticated ? (
+      {isAuthenticated && !canComment && (
+        <p className="state-message state-message--info">
+          برای ثبت دیدگاه ابتدا باید ایمیل خود را تأیید کنید.{" "}
+          <Link to="/account">صفحهٔ حساب کاربری</Link>
+        </p>
+      )}
+
+      {canComment ? (
         <form className="comment-form" onSubmit={handleSubmit}>
           <label htmlFor="comment-content">ثبت دیدگاه</label>
           <textarea
@@ -149,9 +160,11 @@ export default function CommentsSection({ newsId }) {
           </button>
         </form>
       ) : (
-        <p className="state-message">
-          برای ارسال دیدگاه ابتدا <Link to="/login">وارد شوید</Link>.
-        </p>
+        !isAuthenticated && (
+          <p className="state-message">
+            برای ارسال دیدگاه ابتدا <Link to="/login">وارد شوید</Link>.
+          </p>
+        )
       )}
     </section>
   );

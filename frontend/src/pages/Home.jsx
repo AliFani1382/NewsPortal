@@ -6,6 +6,7 @@ import { getAllCategories } from "../api/categoryApi";
 import { getAllCities } from "../api/cityApi";
 import { getNewsCoverImage } from "../api/imageUrl";
 import { extractErrorMessage } from "../api/client";
+import { MAX_SEARCH_LENGTH } from "../utils/newsValidation";
 import { useSeo } from "../hooks/useSeo";
 import Loading from "../components/Loading";
 import ErrorMessage from "../components/ErrorMessage";
@@ -15,30 +16,44 @@ const PAGE_SIZE = 12;
 export default function Home() {
   useSeo({});
 
-  const [searchParams] = useSearchParams();
+  // The filters live in the URL, so reload, back/forward and shared links keep them.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("q") || "";
+  const categoryId = searchParams.get("categoryId") || "";
+  const cityId = searchParams.get("cityId") || "";
+  const pageNumber = Math.max(1, Number(searchParams.get("page")) || 1);
 
   const [newsResult, setNewsResult] = useState(null);
   const [categories, setCategories] = useState([]);
   const [cities, setCities] = useState([]);
   const [featuredNews, setFeaturedNews] = useState([]);
   const [popularNews, setPopularNews] = useState([]);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [categoryId, setCategoryId] = useState("");
-  const [cityId, setCityId] = useState("");
-  const [search, setSearch] = useState("");
-  const [searchInput, setSearchInput] = useState("");
+  const [searchInput, setSearchInput] = useState(search);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const q = searchParams.get("q") || "";
-    const catId = searchParams.get("categoryId") || "";
-    setSearch(q);
-    setSearchInput(q);
-    setCategoryId(catId);
-    setPageNumber(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams.toString()]);
+    setSearchInput(search);
+  }, [search]);
+
+  // Changing a filter goes back to page 1; passing "page" explicitly keeps it.
+  const updateParams = (changes) => {
+    const next = new URLSearchParams(searchParams);
+
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value === "" || value === null || value === undefined) {
+        next.delete(key);
+      } else {
+        next.set(key, String(value));
+      }
+    });
+
+    if (!("page" in changes)) {
+      next.delete("page");
+    }
+
+    setSearchParams(next);
+  };
 
   useEffect(() => {
     getAllCategories()
@@ -71,6 +86,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    let isCurrent = true;
+
     setIsLoading(true);
     setError(null);
 
@@ -82,20 +99,29 @@ export default function Home() {
       search: search || undefined,
     })
       .then((res) => {
+        if (!isCurrent) return;
         if (res.isSuccess) {
           setNewsResult(res.data);
         } else {
           setError(res.message || "دریافت اخبار با خطا مواجه شد.");
         }
       })
-      .catch((err) => setError(extractErrorMessage(err)))
-      .finally(() => setIsLoading(false));
+      .catch((err) => {
+        if (isCurrent) setError(extractErrorMessage(err));
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoading(false);
+      });
+
+    // A slower, older response must never overwrite a newer one.
+    return () => {
+      isCurrent = false;
+    };
   }, [pageNumber, categoryId, cityId, search]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setPageNumber(1);
-    setSearch(searchInput.trim());
+    updateParams({ q: searchInput.trim() });
   };
 
   const isDefaultView =
@@ -175,16 +201,14 @@ export default function Home() {
             <input
               type="search"
               placeholder="جستجو در اخبار..."
+              maxLength={MAX_SEARCH_LENGTH}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
 
             <select
               value={categoryId}
-              onChange={(e) => {
-                setPageNumber(1);
-                setCategoryId(e.target.value);
-              }}
+              onChange={(e) => updateParams({ categoryId: e.target.value })}
             >
               <option value="">همه دسته‌ها</option>
               {categories.map((c) => (
@@ -196,10 +220,7 @@ export default function Home() {
 
             <select
               value={cityId}
-              onChange={(e) => {
-                setPageNumber(1);
-                setCityId(e.target.value);
-              }}
+              onChange={(e) => updateParams({ cityId: e.target.value })}
             >
               <option value="">همه شهرها</option>
               {cities.map((c) => (
@@ -231,12 +252,12 @@ export default function Home() {
             </div>
           )}
 
-          {!isLoading && !error && newsResult && (
+          {!isLoading && !error && newsResult && newsResult.totalPages > 1 && (
             <div className="pagination">
               <button
                 type="button"
                 disabled={!newsResult.hasPreviousPage}
-                onClick={() => setPageNumber((p) => p - 1)}
+                onClick={() => updateParams({ page: pageNumber - 1 })}
               >
                 قبلی
               </button>
@@ -246,7 +267,7 @@ export default function Home() {
               <button
                 type="button"
                 disabled={!newsResult.hasNextPage}
-                onClick={() => setPageNumber((p) => p + 1)}
+                onClick={() => updateParams({ page: pageNumber + 1 })}
               >
                 بعدی
               </button>
@@ -277,10 +298,7 @@ export default function Home() {
                   className={
                     categoryId === "" ? "category-chip active" : "category-chip"
                   }
-                  onClick={() => {
-                    setPageNumber(1);
-                    setCategoryId("");
-                  }}
+                  onClick={() => updateParams({ categoryId: "" })}
                 >
                   همه
                 </button>
@@ -293,10 +311,7 @@ export default function Home() {
                         ? "category-chip active"
                         : "category-chip"
                     }
-                    onClick={() => {
-                      setPageNumber(1);
-                      setCategoryId(c.id);
-                    }}
+                    onClick={() => updateParams({ categoryId: c.id })}
                   >
                     {c.name}
                   </button>

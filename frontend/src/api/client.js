@@ -5,6 +5,8 @@ export const BASE_URL =
 
 export const TOKEN_KEY = "np_token";
 export const REFRESH_TOKEN_KEY = "np_refresh_token";
+const USER_KEY = "np_user";
+const SESSION_EXPIRED_EVENT = "np-auth-expired";
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -15,16 +17,73 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Remember which token this request used, so a 401 can be told apart from
+  // "another tab already refreshed the session".
+  config.__sentToken = token || null;
   return config;
 });
-
-let isRefreshing = false;
-let waiters = [];
 
 function clearAuthStorage() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem("np_user");
+  localStorage.removeItem(USER_KEY);
+}
+
+function expireSession() {
+  clearAuthStorage();
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
+async function requestNewTokens(failedToken) {
+  // Another tab (or an earlier request) may already have rotated the tokens.
+  const currentToken = localStorage.getItem(TOKEN_KEY);
+  if (currentToken && currentToken !== failedToken) {
+    return currentToken;
+  }
+
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) {
+    throw Object.assign(new Error("no refresh token"), {
+      response: { status: 401 },
+    });
+  }
+
+  // A plain axios call: this request must not go through the interceptors.
+  const res = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
+  const { token, refreshToken: newRefreshToken } = res.data.data;
+
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(REFRESH_TOKEN_KEY, newRefreshToken);
+
+  return token;
+}
+
+// The backend revokes a refresh token as soon as it is used. Two refreshes with
+// the same token (parallel tabs) would log everybody out, so they run one after
+// another (Web Locks) and the second one reuses the result of the first.
+function withRefreshLock(task) {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request("np-refresh-token", task);
+  }
+  return task();
+}
+
+let refreshPromise = null;
+
+function refreshAccessToken(failedToken) {
+  if (!refreshPromise) {
+    refreshPromise = withRefreshLock(() => requestNewTokens(failedToken)).finally(
+      () => {
+        refreshPromise = null;
+      },
+    );
+  }
+  return refreshPromise;
+}
+
+function isSessionRejected(error) {
+  const status = error?.response?.status;
+  return status === 400 || status === 401 || status === 403;
 }
 
 apiClient.interceptors.response.use(
@@ -34,61 +93,35 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const isAuthRoute = originalRequest?.url?.includes("/auth/");
 
-    if (status !== 401 || isAuthRoute || originalRequest?._retry) {
-      if (status === 401) {
-        clearAuthStorage();
-        window.dispatchEvent(new Event("np-auth-expired"));
-      }
+    // 401 from /auth/* (for example a wrong password) is not an expired session.
+    if (status !== 401 || !originalRequest || isAuthRoute) {
       return Promise.reject(error);
     }
 
-    const storedRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-    if (!storedRefreshToken) {
-      clearAuthStorage();
-      window.dispatchEvent(new Event("np-auth-expired"));
+    // An anonymous request that was rejected: nothing to refresh or clear.
+    if (!originalRequest.__sentToken) {
+      return Promise.reject(error);
+    }
+
+    // The retried request was rejected as well (for example the account was
+    // deactivated): the session is really over.
+    if (originalRequest._retry) {
+      expireSession();
       return Promise.reject(error);
     }
 
     originalRequest._retry = true;
 
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        waiters.push((newToken) => {
-          if (!newToken) {
-            reject(error);
-            return;
-          }
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
-          resolve(apiClient(originalRequest));
-        });
-      });
-    }
-
-    isRefreshing = true;
-
     try {
-      const res = await axios.post(`${BASE_URL}/auth/refresh`, {
-        refreshToken: storedRefreshToken,
-      });
-
-      const { token, refreshToken } = res.data.data;
-      localStorage.setItem(TOKEN_KEY, token);
-      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-
-      waiters.forEach((resolveWaiter) => resolveWaiter(token));
-      waiters = [];
-
-      originalRequest.headers.Authorization = `Bearer ${token}`;
+      const newToken = await refreshAccessToken(originalRequest.__sentToken);
+      originalRequest.headers.Authorization = `Bearer ${newToken}`;
       return apiClient(originalRequest);
     } catch (refreshError) {
-      waiters.forEach((resolveWaiter) => resolveWaiter(null));
-      waiters = [];
-
-      clearAuthStorage();
-      window.dispatchEvent(new Event("np-auth-expired"));
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
+      // Network problems or a 5xx during refresh must not log the user out.
+      if (isSessionRejected(refreshError)) {
+        expireSession();
+      }
+      return Promise.reject(error);
     }
   },
 );

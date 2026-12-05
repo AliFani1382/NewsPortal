@@ -1,16 +1,25 @@
 import { apiClient } from "./client";
 
+// "status" (Draft | PendingReview | Published | Rejected) is honoured for admins only.
 export function getPagedNews({
   pageNumber = 1,
   pageSize = 10,
   categoryId,
   cityId,
   search,
+  status,
 } = {}) {
   return apiClient
     .get("/news", {
-      params: { pageNumber, pageSize, categoryId, cityId, search },
+      params: { pageNumber, pageSize, categoryId, cityId, search, status },
     })
+    .then((res) => res.data);
+}
+
+// News submitted by the signed-in user (every status).
+export function getMyNews({ pageNumber = 1, pageSize = 10 } = {}) {
+  return apiClient
+    .get("/news/mine", { params: { pageNumber, pageSize } })
     .then((res) => res.data);
 }
 

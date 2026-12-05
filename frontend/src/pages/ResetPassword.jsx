@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { resetPassword } from "../api/passwordResetApi";
 import { extractErrorMessage } from "../api/client";
@@ -13,6 +13,9 @@ export default function ResetPassword() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const redirectTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(redirectTimer.current), []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,8 +26,8 @@ export default function ResetPassword() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("رمز عبور جدید باید حداقل ۶ کاراکتر باشد.");
+    if (newPassword.length < 8) {
+      setError("رمز عبور جدید باید حداقل ۸ کاراکتر باشد.");
       return;
     }
 
@@ -40,7 +43,10 @@ export default function ResetPassword() {
         throw new Error(res.message || "بازیابی رمز عبور ناموفق بود.");
       }
       setSuccess(true);
-      setTimeout(() => navigate("/login", { replace: true }), 2000);
+      redirectTimer.current = setTimeout(
+        () => navigate("/login", { replace: true }),
+        2000,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : extractErrorMessage(err));
     } finally {
@@ -71,7 +77,7 @@ export default function ResetPassword() {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                minLength={6}
+                minLength={8}
                 required
               />
             </label>
@@ -82,7 +88,7 @@ export default function ResetPassword() {
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                minLength={6}
+                minLength={8}
                 required
               />
             </label>

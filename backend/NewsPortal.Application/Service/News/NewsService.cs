@@ -652,6 +652,51 @@ public sealed class NewsService : INewsService
             "خبر با موفقیت حذف شد");
     }
 
+    public async Task<ApiResponse<bool>> DeleteImageAsync(
+    int newsId,
+    int imageId,
+    int userId,
+    bool isAdmin)
+    {
+        var news = await _newsRepository.GetByIdAsync(newsId);
+
+        if (news is null)
+        {
+            return ApiResponse<bool>.Failure(
+                ApiErrorCode.NotFound,
+                "خبر پیدا نشد");
+        }
+
+        if (!isAdmin && news.WriterId != userId)
+        {
+            return ApiResponse<bool>.Failure(
+                ApiErrorCode.Forbidden,
+                "شما اجازه حذف تصاویر این خبر را ندارید");
+        }
+
+        var image = news.NewsImages
+            .FirstOrDefault(x => x.Id == imageId);
+
+        if (image is null)
+        {
+            return ApiResponse<bool>.Failure(
+                ApiErrorCode.NotFound,
+                "تصویر مورد نظر پیدا نشد");
+        }
+
+        var imagePath = image.ImagePath;
+
+        _newsImageRepository.Remove(image);
+
+        await _unitOfWork.CommitAsync();
+
+        await _fileService.DeleteFileAsync(imagePath);
+
+        return ApiResponse<bool>.Success(
+            true,
+            "تصویر با موفقیت حذف شد");
+    }
+
     public async Task<ApiResponse<NewsDto>> ChangeStatusAsync(
         int id,
         ChangeNewsStatusDto dto)

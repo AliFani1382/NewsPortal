@@ -363,6 +363,15 @@ The frontend uses a shared API client to:
 * Handle authentication expiration
 * Keep API communication consistent across application modules
 
+### Session Handling
+
+* The API issues a short-lived access token and a rotating refresh token.
+* When a request is rejected with `401`, the client refreshes the session once and retries the request.
+* The backend revokes a refresh token as soon as it is used, so refreshes are serialized across browser tabs (Web Locks API) and parallel requests share a single refresh call.
+* A `401` from `/auth/*` (for example a wrong password) never clears the session.
+* A network error or a server error during refresh keeps the user signed in; only a rejected refresh ends the session.
+* Signing out in one tab signs out the other tabs as well.
+
 Example API flow:
 
 ```text
@@ -426,7 +435,7 @@ npm ci
 
 ### Configure the Backend URL
 
-Create a local environment file if required:
+Copy `.env.example` to `.env` and adjust it if required:
 
 ```env
 VITE_API_BASE_URL=https://localhost:7285/api
@@ -460,6 +469,22 @@ npm run preview
 npm run lint
 ```
 
+## 📧 E-mail Verification & Newsletter
+
+### E-mail verification
+
+* Creating or editing news and posting comments require a verified e-mail address (administrators are exempt).
+* The account page shows the verification status and lets the user request a new link.
+* After registration, and after changing the e-mail address, the user is told that a verification link was sent.
+* The link opens `/verify-email?token=...`. The token is single-use.
+
+### Newsletter (double opt-in)
+
+* The footer form only sends a confirmation link; the subscription becomes active after the link is opened.
+* `/newsletter/confirm?token=...` confirms a subscription.
+* `/newsletter/unsubscribe?token=...` cancels a subscription and needs an explicit click.
+* The API answers with the same neutral message for valid and invalid links, so the pages do not claim more than the API tells them.
+
 ## 🔒 Security Considerations
 
 The frontend follows several practices to avoid exposing sensitive configuration:
@@ -472,6 +497,15 @@ The frontend follows several practices to avoid exposing sensitive configuration
 * Sensitive backend configuration remains outside the frontend repository
 
 The frontend should not contain server-side secrets because values included in a browser application can ultimately be exposed to users.
+
+Known limitations and recommendations:
+
+* The access and refresh tokens are stored in `localStorage`, so any XSS vulnerability could read them. The application never renders user content as HTML, but moving the refresh token to an `HttpOnly` cookie would require changes in the API.
+* The font (Vazirmatn) is self-hosted through `@fontsource/vazirmatn`, so no third-party request is made.
+* Configure a Content-Security-Policy in the hosting layer, for example `default-src 'self'; img-src 'self' data: <api-origin>; connect-src 'self' <api-origin>`.
+* The page sets `Referrer-Policy: same-origin` (meta tag) so the tokens in the verification and password reset links are not sent to other sites.
+* `AdminRoute` only hides the admin pages; every admin endpoint is enforced by the API.
+* There are currently no automated frontend tests (only `npm run lint`).
 
 ## 📱 User Interface
 

@@ -12,6 +12,9 @@ import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
 import NewsSubmit from "./pages/NewsSubmit";
 import MyBookmarks from "./pages/MyBookmarks";
+import MyNews from "./pages/MyNews";
+import NewsletterConfirm from "./pages/NewsletterConfirm";
+import NewsletterUnsubscribe from "./pages/NewsletterUnsubscribe";
 import Notifications from "./pages/Notifications";
 import NotFound from "./pages/NotFound";
 import Forbidden from "./pages/Forbidden";
@@ -36,12 +39,18 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/newsletter/confirm" element={<NewsletterConfirm />} />
+        <Route
+          path="/newsletter/unsubscribe"
+          element={<NewsletterUnsubscribe />}
+        />
         <Route path="/forbidden" element={<Forbidden />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/news/new" element={<NewsSubmit />} />
           <Route path="/account" element={<Account />} />
           <Route path="/bookmarks" element={<MyBookmarks />} />
+          <Route path="/my-news" element={<MyNews />} />
           <Route path="/notifications" element={<Notifications />} />
         </Route>
       </Route>

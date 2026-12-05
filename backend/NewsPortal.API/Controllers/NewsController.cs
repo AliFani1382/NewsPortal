@@ -245,6 +245,30 @@ public sealed class NewsController : ControllerBase
         return response.ToHttpResult();
     }
 
+    [HttpDelete("{id:int}/images/{imageId:int}")]
+    [Authorize(Policy = AuthorizationPolicies.VerifiedEmail)]
+    public async Task<IActionResult> DeleteImage(
+    int id,
+    int imageId)
+    {
+        if (!TryGetUserId(
+                out var userId,
+                out var errorResult))
+        {
+            return errorResult!;
+        }
+
+        var isAdmin = User.IsInRole(RoleNames.Admin);
+
+        var response = await _newsService.DeleteImageAsync(
+            id,
+            imageId,
+            userId,
+            isAdmin);
+
+        return response.ToHttpResult();
+    }
+
     [HttpPut("{id:int}/status")]
     [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> ChangeStatus(

@@ -19,9 +19,9 @@ public sealed class RefreshTokenRepository
         var hashedToken = TokenHasher.Hash(token);
 
         return await dbSet.FirstOrDefaultAsync(t =>
-            (t.Token == hashedToken || t.Token == token) &&
-            !t.IsRevoked &&
-            t.ExpiresAt > DateTime.UtcNow);
+     (t.Token == hashedToken || t.Token == token) &&
+     !t.IsRevoked &&
+     t.ExpiresAt > DateTime.UtcNow);
     }
 
     public async Task RevokeAllActiveForUserAsync(int userId)

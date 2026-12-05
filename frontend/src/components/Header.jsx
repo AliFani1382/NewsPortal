@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { getUnreadCount } from "../api/notificationsApi";
 import { getAllCategories } from "../api/categoryApi";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../constants/events";
 
 export default function Header() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -13,7 +14,7 @@ export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
 
-  useEffect(() => {
+  const loadUnreadCount = useCallback(() => {
     if (!isAuthenticated) {
       setUnreadCount(0);
       return;
@@ -23,17 +24,25 @@ export default function Header() {
       .then((res) => {
         if (res.isSuccess) setUnreadCount(res.data.count);
       })
-      .catch(() => {
-      });
+      .catch(() => {});
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadUnreadCount();
+
+    // The notifications page announces changes (mark as read) so the badge stays correct.
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, loadUnreadCount);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, loadUnreadCount);
+    };
+  }, [loadUnreadCount]);
 
   useEffect(() => {
     getAllCategories()
       .then((res) => {
         if (res.isSuccess) setCategories(res.data);
       })
-      .catch(() => {
-      });
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -74,6 +83,7 @@ export default function Header() {
             type="search"
             placeholder="جستجو در اخبار..."
             value={searchInput}
+            maxLength={100}
             onChange={(e) => setSearchInput(e.target.value)}
           />
           <button type="submit" aria-label="جستجو">
@@ -100,6 +110,7 @@ export default function Header() {
         >
           <Link to="/">صفحه اصلی</Link>
           {isAuthenticated && <Link to="/news/new">ثبت خبر</Link>}
+          {isAuthenticated && <Link to="/my-news">خبرهای من</Link>}
           {isAuthenticated && <Link to="/bookmarks">نشان‌شده‌ها</Link>}
           {isAuthenticated && (
             <Link to="/notifications">
@@ -137,10 +148,7 @@ export default function Header() {
         <div className="site-header__categories">
           <div className="site-header__categories-inner">
             {categories.map((category) => (
-              <Link
-                key={category.id}
-                to={`/?categoryId=${category.id}`}
-              >
+              <Link key={category.id} to={`/?categoryId=${category.id}`}>
                 {category.name}
               </Link>
             ))}

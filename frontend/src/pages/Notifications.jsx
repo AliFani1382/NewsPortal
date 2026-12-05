@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getNotifications, markAsRead, markAllAsRead } from "../api/notificationsApi";
 import { extractErrorMessage } from "../api/client";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../constants/events";
 import { useSeo } from "../hooks/useSeo";
 import Loading from "../components/Loading";
 import ErrorMessage from "../components/ErrorMessage";
@@ -30,13 +31,18 @@ export default function Notifications() {
 
   useEffect(load, []);
 
+  const announceChange = () =>
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+
   const handleMarkAsRead = async (id) => {
     try {
       await markAsRead(id);
       setItems((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
       );
+      announceChange();
     } catch {
+      // the item simply stays unread
     }
   };
 
@@ -44,7 +50,9 @@ export default function Notifications() {
     try {
       await markAllAsRead();
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      announceChange();
     } catch {
+      // the items simply stay unread
     }
   };
 

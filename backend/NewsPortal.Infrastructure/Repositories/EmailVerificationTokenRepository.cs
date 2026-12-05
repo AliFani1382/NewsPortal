@@ -9,25 +9,23 @@ namespace NewsPortal.Infrastructure.Repositories;
 public sealed class EmailVerificationTokenRepository
     : Repository<EmailVerificationToken>, IEmailVerificationTokenRepository
 {
-    public EmailVerificationTokenRepository(
-        ApplicationDBContext context)
+    public EmailVerificationTokenRepository(ApplicationDBContext context)
         : base(context)
     {
     }
 
     public async Task<EmailVerificationToken?> GetValidTokenAsync(
-        string token)
+    string token)
     {
         var hashedToken = TokenHasher.Hash(token);
 
         return await dbSet.FirstOrDefaultAsync(t =>
-            (t.Token == hashedToken || t.Token == token) &&
-            !t.IsUsed &&
-            t.ExpiresAt > DateTime.UtcNow);
+     (t.Token == hashedToken || t.Token == token) &&
+     !t.IsUsed &&
+     t.ExpiresAt > DateTime.UtcNow);
     }
-
-    public async Task<IReadOnlyList<EmailVerificationToken>>
-        GetValidTokensByUserIdAsync(int userId)
+    public async Task<IReadOnlyList<EmailVerificationToken>> GetValidTokensByUserIdAsync(
+    int userId)
     {
         return await dbSet
             .Where(t =>

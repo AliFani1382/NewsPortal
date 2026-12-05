@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { updateMyProfile, changeMyPassword } from "../api/profileApi";
+import { resendVerificationEmail } from "../api/emailVerificationApi";
 import { extractErrorMessage } from "../api/client";
 import { useAuth } from "../hooks/useAuth";
 import { useSeo } from "../hooks/useSeo";
@@ -21,6 +22,9 @@ export default function Account() {
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
+  const [verificationMessage, setVerificationMessage] = useState(null);
+  const [isResending, setIsResending] = useState(false);
+
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
     setProfileError(null);
@@ -31,6 +35,9 @@ export default function Account() {
       return;
     }
 
+    const emailChanged =
+      email.trim().toLowerCase() !== (user?.email || "").toLowerCase();
+
     setIsSavingProfile(true);
     try {
       const response = await updateMyProfile({
@@ -40,7 +47,11 @@ export default function Account() {
       if (!response.isSuccess) {
         throw new Error(response.message || "به‌روزرسانی پروفایل ناموفق بود.");
       }
-      setProfileSuccess("اطلاعات پروفایل با موفقیت ذخیره شد.");
+      setProfileSuccess(
+        emailChanged
+          ? "اطلاعات ذخیره شد. برای ایمیل جدید لینک تأیید ارسال شد؛ تا تأیید آن امکان ثبت خبر و دیدگاه وجود ندارد."
+          : "اطلاعات پروفایل با موفقیت ذخیره شد.",
+      );
       await refreshProfile();
     } catch (err) {
       setProfileError(
@@ -51,13 +62,31 @@ export default function Account() {
     }
   };
 
+  const handleResendVerification = async () => {
+    if (!user?.email || isResending) return;
+
+    setIsResending(true);
+    setVerificationMessage(null);
+
+    try {
+      const res = await resendVerificationEmail(user.email);
+      setVerificationMessage(
+        res.message || "اگر ایمیل ثبت شده باشد، لینک تأیید ارسال خواهد شد.",
+      );
+    } catch (err) {
+      setVerificationMessage(extractErrorMessage(err));
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handlePasswordSubmit = async (event) => {
     event.preventDefault();
     setPasswordError(null);
     setPasswordSuccess(null);
 
-    if (newPassword.length < 6) {
-      setPasswordError("رمز عبور جدید باید حداقل ۶ کاراکتر باشد.");
+    if (newPassword.length < 8) {
+      setPasswordError("رمز عبور جدید باید حداقل ۸ کاراکتر باشد.");
       return;
     }
 
@@ -76,7 +105,9 @@ export default function Account() {
       if (!response.isSuccess) {
         throw new Error(response.message || "تغییر رمز عبور ناموفق بود.");
       }
-      setPasswordSuccess("رمز عبور با موفقیت تغییر کرد.");
+      setPasswordSuccess(
+        "رمز عبور با موفقیت تغییر کرد. در سایر دستگاه‌ها باید دوباره وارد شوید.",
+      );
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -102,7 +133,29 @@ export default function Account() {
           <dd>{user?.role === "Admin" ? "مدیر" : "کاربر عادی"}</dd>
           <dt>وضعیت</dt>
           <dd>{user?.isActive === false ? "غیرفعال" : "فعال"}</dd>
+          <dt>ایمیل</dt>
+          <dd>{user?.isEmailVerified ? "تأیید شده" : "تأیید نشده"}</dd>
         </dl>
+
+        {!user?.isEmailVerified && (
+          <div>
+            <p className="state-message state-message--info">
+              برای ثبت خبر و دیدگاه باید ایمیل خود را تأیید کنید. لینک تأیید به{" "}
+              {user?.email} ارسال شده است.
+            </p>
+            <button
+              type="button"
+              className="admin-button"
+              onClick={handleResendVerification}
+              disabled={isResending}
+            >
+              {isResending ? "در حال ارسال..." : "ارسال مجدد لینک تأیید"}
+            </button>
+            {verificationMessage && (
+              <p className="state-message">{verificationMessage}</p>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="account-section">
@@ -125,6 +178,7 @@ export default function Account() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              maxLength={150}
               required
             />
           </label>
@@ -160,12 +214,13 @@ export default function Account() {
           </label>
 
           <label>
-            رمز عبور جدید
+            رمز عبور جدید (حداقل ۸ کاراکتر)
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              minLength={6}
+              minLength={8}
+              maxLength={100}
               required
             />
           </label>
@@ -176,7 +231,8 @@ export default function Account() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              minLength={6}
+              minLength={8}
+              maxLength={100}
               required
             />
           </label>

@@ -18,8 +18,12 @@ export default function Footer() {
       if (!res.isSuccess) {
         throw new Error(res.message || "عضویت ناموفق بود.");
       }
+      // Double opt-in: the subscription only becomes active after the link in
+      // the e-mail is opened.
       setStatus("success");
-      setMessage("عضویت شما در خبرنامه با موفقیت ثبت شد.");
+      setMessage(
+        "لینک تأیید عضویت به ایمیل شما ارسال شد. لطفاً صندوق ایمیل خود را بررسی کنید.",
+      );
       setEmail("");
     } catch (err) {
       setStatus("error");

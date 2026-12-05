@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { deleteNews, getPagedNews, changeNewsStatus } from "../../api/newsApi";
+import {
+  deleteNews,
+  getPagedNews,
+  changeNewsStatus,
+  setFeatured,
+} from "../../api/newsApi";
 import { extractErrorMessage } from "../../api/client";
 import StatusBadge from "../../components/StatusBadge";
 import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
-import { NEWS_STATUS_OPTIONS } from "../../constants/newsStatus";
+import { NEWS_STATUS, NEWS_STATUS_OPTIONS } from "../../constants/newsStatus";
+
+const PAGE_SIZE = 12;
 
 export default function AdminNewsList() {
   const [result, setResult] = useState(null);
@@ -14,13 +21,17 @@ export default function AdminNewsList() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [savingId, setSavingId] = useState(null);
-  const pageSize = 12;
 
   const loadNews = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await getPagedNews({ pageNumber, pageSize });
+      // The status filter is applied by the API (admins only), so it covers every page.
+      const response = await getPagedNews({
+        pageNumber,
+        pageSize: PAGE_SIZE,
+        status: statusFilter || undefined,
+      });
       if (!response.isSuccess) {
         throw new Error(response.message || "دریافت اخبار ناموفق بود.");
       }
@@ -30,17 +41,16 @@ export default function AdminNewsList() {
     } finally {
       setIsLoading(false);
     }
-  }, [pageNumber]);
+  }, [pageNumber, statusFilter]);
 
   useEffect(() => {
     loadNews();
   }, [loadNews]);
 
-  const visibleItems = useMemo(() => {
-    if (!result?.items) return [];
-    if (!statusFilter) return result.items;
-    return result.items.filter((news) => news.status === statusFilter);
-  }, [result, statusFilter]);
+  const handleFilterChange = (value) => {
+    setPageNumber(1);
+    setStatusFilter(value);
+  };
 
   const handleStatusChange = async (news, newStatus) => {
     setSavingId(news.id);
@@ -49,6 +59,22 @@ export default function AdminNewsList() {
       const response = await changeNewsStatus(news.id, newStatus);
       if (!response.isSuccess) {
         throw new Error(response.message || "تغییر وضعیت ناموفق بود.");
+      }
+      await loadNews();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : extractErrorMessage(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleFeaturedToggle = async (news) => {
+    setSavingId(news.id);
+    setError(null);
+    try {
+      const response = await setFeatured(news.id, !news.isFeatured);
+      if (!response.isSuccess) {
+        throw new Error(response.message || "تغییر وضعیت ویژه ناموفق بود.");
       }
       await loadNews();
     } catch (err) {
@@ -72,9 +98,12 @@ export default function AdminNewsList() {
     }
   };
 
-  if (isLoading) {
+  // Only the very first load replaces the page; later loads keep the filter mounted.
+  if (isLoading && !result) {
     return <Loading label="در حال بارگذاری اخبار..." />;
   }
+
+  const items = result?.items || [];
 
   return (
     <section>
@@ -90,10 +119,10 @@ export default function AdminNewsList() {
 
       <div className="admin-filters">
         <label>
-          فیلتر وضعیت (در همین صفحه)
+          فیلتر وضعیت
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => handleFilterChange(e.target.value)}
           >
             <option value="">همه وضعیت‌ها</option>
             {NEWS_STATUS_OPTIONS.map((option) => (
@@ -103,15 +132,16 @@ export default function AdminNewsList() {
             ))}
           </select>
         </label>
+        {isLoading && <small className="admin-muted">در حال بارگذاری...</small>}
       </div>
 
       <ErrorMessage message={error} onRetry={loadNews} />
 
-      {!error && visibleItems.length === 0 && (
+      {!error && !isLoading && items.length === 0 && (
         <p className="state-message">خبری یافت نشد.</p>
       )}
 
-      {!error && visibleItems.length > 0 && (
+      {!error && items.length > 0 && (
         <>
           <div className="admin-table-wrapper">
             <table className="admin-table">
@@ -122,14 +152,22 @@ export default function AdminNewsList() {
                   <th>شهر</th>
                   <th>نویسنده</th>
                   <th>تاریخ</th>
+                  <th>بازدید</th>
                   <th>وضعیت</th>
                   <th>عملیات</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleItems.map((news) => (
+                {items.map((news) => (
                   <tr key={news.id}>
-                    <td>{news.title}</td>
+                    <td>
+                      {news.title}
+                      {news.isFeatured && (
+                        <span className="status-badge status-badge--pending">
+                          ویژه
+                        </span>
+                      )}
+                    </td>
                     <td>{news.categoryName || "—"}</td>
                     <td>{news.cityName || "—"}</td>
                     <td>{news.writerName || "—"}</td>
@@ -140,6 +178,7 @@ export default function AdminNewsList() {
                           )
                         : "—"}
                     </td>
+                    <td>{(news.viewCount ?? 0).toLocaleString("fa-IR")}</td>
                     <td>
                       <div className="admin-status-cell">
                         <StatusBadge status={news.status} />
@@ -160,6 +199,15 @@ export default function AdminNewsList() {
                     </td>
                     <td className="admin-actions">
                       <Link to={`/admin/news/edit/${news.id}`}>ویرایش</Link>
+                      {news.status === NEWS_STATUS.Published && (
+                        <button
+                          type="button"
+                          disabled={savingId === news.id}
+                          onClick={() => handleFeaturedToggle(news)}
+                        >
+                          {news.isFeatured ? "حذف از ویژه" : "ویژه کردن"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="admin-button admin-button--danger"
@@ -174,25 +222,27 @@ export default function AdminNewsList() {
             </table>
           </div>
 
-          <div className="pagination">
-            <button
-              type="button"
-              disabled={!result.hasPreviousPage}
-              onClick={() => setPageNumber((page) => page - 1)}
-            >
-              قبلی
-            </button>
-            <span>
-              صفحه {result.pageNumber} از {result.totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={!result.hasNextPage}
-              onClick={() => setPageNumber((page) => page + 1)}
-            >
-              بعدی
-            </button>
-          </div>
+          {result.totalPages > 1 && (
+            <div className="pagination">
+              <button
+                type="button"
+                disabled={!result.hasPreviousPage || isLoading}
+                onClick={() => setPageNumber((page) => page - 1)}
+              >
+                قبلی
+              </button>
+              <span>
+                صفحه {result.pageNumber} از {result.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={!result.hasNextPage || isLoading}
+                onClick={() => setPageNumber((page) => page + 1)}
+              >
+                بعدی
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { extractErrorMessage } from "../api/client";
 
 export default function Register() {
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -13,6 +12,7 @@ export default function Register() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,14 +20,29 @@ export default function Register() {
     setIsSubmitting(true);
 
     try {
-      await register(fullName, username, email, password);
-      navigate("/login", { replace: true });
+      await register(fullName.trim(), username.trim(), email.trim(), password);
+      setRegisteredEmail(email.trim());
     } catch (err) {
       setError(err.response ? extractErrorMessage(err) : err.message);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (registeredEmail) {
+    return (
+      <div className="auth-page">
+        <h1>ثبت‌نام انجام شد</h1>
+        <p className="state-message state-message--success">
+          لینک تأیید ایمیل به {registeredEmail} ارسال شد. برای ثبت خبر و
+          دیدگاه باید ابتدا ایمیل خود را تأیید کنید.
+        </p>
+        <p>
+          <Link to="/login">ورود به حساب کاربری</Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-page">
@@ -68,12 +83,12 @@ export default function Register() {
         </label>
 
         <label>
-          رمز عبور
+          رمز عبور (حداقل ۸ کاراکتر)
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
+            minLength={8}
             maxLength={100}
             required
           />

@@ -64,4 +64,10 @@ public interface INewsService
     Task<ApiResponse<NewsDto>> ChangeStatusAsync(
         int id,
         ChangeNewsStatusDto dto);
+
+    Task<ApiResponse<bool>> DeleteImageAsync(
+    int newsId,
+    int imageId,
+    int userId,
+    bool isAdmin);
 }
